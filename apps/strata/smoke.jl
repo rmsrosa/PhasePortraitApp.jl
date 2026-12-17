@@ -1,0 +1,38 @@
+include("app.jl")
+
+function smoke()
+    viewer = Viewer()
+    input = InputState()
+    font = default_system_font_path()
+    atlas = isempty(font) ? empty_sdf_atlas() : load_sdf_font(font; base_px=40, atlas_size=1536)
+    ui = UIContext(atlas, input)
+    list = DrawList(16384)
+    fb = Framebuffer(1100, 800)
+    function frame!()
+        render!(list, viewer, ui, 1100f0, 800f0, AppMetrics())
+        clear!(fb, ui.theme.bg)
+        execute!(fb, list, atlas)
+        return copy(fb.pixels)
+    end
+    frame!()
+    initial = frame!()
+    box = viewport(widget_rect(ui, CANVAS), viewer)
+    @assert box.w > 200 && box.h > 200 && box.w/box.h ≈ 0.75f0
+    input.mouse_x = box.x + box.w/4
+    input.mouse_y = box.y + box.h/4
+    input.mouse_clicked = true
+    selected = frame!()
+    @assert isapprox(collect(viewer.seed), [-1.5, 2.]; atol=1e-5)
+    @assert selected != initial
+    input.mouse_clicked = false
+    viewer.field = viewer.trajectory = viewer.nullclines = false
+    @assert frame!() != selected
+    viewer.equal = false
+    viewer.limits = TextBuffer.(("-5","3","-1","6"))
+    frame!()
+    @assert viewer.bounds == (-5.,3.,-1.,6.)
+    println("Strata CPU rendering, selection, visibility and bounds passed")
+    return initial
+end
+
+pixels = smoke()

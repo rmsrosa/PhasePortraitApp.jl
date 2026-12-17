@@ -1,0 +1,18 @@
+name = "PhasePortraitApp"
+uuid = "2be037ca-d1c8-4bc1-b6f9-bedae26a1676"
+version = "0.1.0"
+
+[deps]
+Contour = "d38c429a-6771-53c6-b99e-75d170b6e991"
+OrdinaryDiffEqTsit5 = "b1df2697-797e-41e3-8120-5422d3b24e4a"
+
+[compat]
+Contour = "0.6.3"
+OrdinaryDiffEqTsit5 = "2.1.6"
+julia = "1.12"
+
+[extras]
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[targets]
+test = ["Test"]

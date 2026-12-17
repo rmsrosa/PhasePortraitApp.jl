@@ -1,0 +1,17 @@
+body { margin:0; background:#f2f6f9; color:#192e46; font:16px system-ui,sans-serif }
+#studio { max-width:1240px; margin:auto; padding:4vh 4vw }
+#studio h1 { font-size:32px; letter-spacing:-1px; margin:6px 0 20px }
+#studio small { font-weight:700; color:#3f48be; letter-spacing:2px }
+#studio section { display:grid; grid-template-columns:260px 1fr; gap:18px }
+#studio aside,#studio article { background:white; border:1px solid #dce5eb; border-radius:16px; padding:22px }
+#studio article { min-width:0; display:flex; flex-direction:column }
+#studio h3 { font-size:14px; margin:22px 0 10px }
+#studio label { display:block; line-height:2; cursor:pointer }
+#studio input { accent-color:#3f48be; cursor:pointer }
+#studio input[type=range] { width:100% }
+#studio input[type=number] { padding:8px; width:40%; border:1px solid #cdd8e0; border-radius:6px; box-sizing:border-box }
+#studio output { float:right; font-weight:600 }
+#studio footer { text-align:center; font-size:14px; color:#47627a }
+#chart { flex:1; min-height:460px; height:68vh }
+#chart .nsewdrag { cursor:crosshair }
+@media(max-width:740px) { #studio section {grid-template-columns:1fr} #chart {min-height:350px} }
