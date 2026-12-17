@@ -1,0 +1,10 @@
+[deps]
+PhasePortraitApp = "2be037ca-d1c8-4bc1-b6f9-bedae26a1676"
+Strata = "7a3e8b12-4c91-4d5a-9b21-1f8e4a6d3c01"
+
+[sources]
+PhasePortraitApp = {path = "../.."}
+
+[compat]
+Strata = "1.1"
+julia = "1.12"
