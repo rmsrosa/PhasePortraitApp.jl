@@ -1,0 +1,29 @@
+<main id="studio">
+  <small>PHASE PORTRAIT</small>
+  <h1>Van der Pol oscillator</h1>
+  <section>
+    <aside>
+      <div>x′ = y<br>y′ = λ(1 − x²)y − x</div>
+      <h3><output>{{Number(damping).toFixed(2)}}</output><label for="lambda">Parameter λ</label></h3>
+      <input id="lambda" type="range" min="0" max="5" step="0.05" v-model.number="damping">
+      <h3>Axis limits</h3>
+      <p v-for="axis in ['x','y']">{{axis}}
+        <input v-if="axis==='x'" id="xmin" aria-label="x minimum" type="number" v-model.lazy.number="xmin">
+        <input v-else aria-label="y minimum" type="number" v-model.lazy.number="ymin">
+        <input v-if="axis==='x'" aria-label="x maximum" type="number" v-model.lazy.number="xmax">
+        <input v-else aria-label="y maximum" type="number" v-model.lazy.number="ymax">
+      </p>
+      <div role="alert" style="color:#ac3923">{{message}}</div>
+      <label><input type="checkbox" id="equal" v-model="equal"> Equal units</label>
+      <h3>Layers</h3>
+      <label><input id="trajectory" type="checkbox" v-model="trajectory"> <b style="color:#3f48be">Trajectory</b></label>
+      <label><input id="field" type="checkbox" v-model="field"> Direction field</label>
+      <label><input id="nullclines" type="checkbox" v-model="nullclines"> Nullclines
+        <b style="color:#099384">x′</b> / <b style="color:#dc762b">y′</b></label>
+    </aside>
+    <article>
+      <div id="chart"><!--chart--></div>
+      <footer>Click to set the initial point · ({{seed[0].toFixed(2)}}, {{seed[1].toFixed(2)}})</footer>
+    </article>
+  </section>
+</main>
