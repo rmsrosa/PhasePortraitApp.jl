@@ -1,6 +1,7 @@
 """Exercise the static site under a project prefix, offline after initial load."""
 import functools
 import http.server
+import math
 import os
 import shutil
 import statistics
@@ -51,11 +52,25 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     def read():
         return canvas.evaluate("c => Array.from(c.samples)")
 
+    def parameters():
+        return canvas.evaluate("c => Array.from(c.parameters)")
+
+    def select_example(index, defaults):
+        # The dropdown starts at y=64, with 30-pixel rows below it.
+        page.mouse.click(170, 80)
+        page.mouse.click(170, 123 + 30 * (index - 1))
+        page.wait_for_selector(f'canvas[data-example="{index}"][data-idle="true"]')
+        assert parameters() == defaults, (index, parameters())
+
     cases = []
-    def record():
-        vals = read()
-        assert len(vals) == 2402, len(vals)
-        cases.append((float(page.evaluate(state)["lambda"]), vals))
+
+    def record(duration=24):
+        values = read()
+        assert all(map(math.isfinite, values))
+        assert len(values) == 2 * (50 * duration + 1), len(values)
+        example = int(canvas.get_attribute("data-example"))
+        request = [example, *values[:2], duration, *parameters()]
+        cases.append((request, values))
 
     page.wait_for_selector('canvas[data-idle="true"]')
     record()
@@ -74,21 +89,53 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     page.wait_for_function("document.querySelector('canvas').samples[0] !== 2")
     record()
     assert image != canvas.screenshot()
-    page.mouse.click(170, 157)
-    page.wait_for_function("Number(document.querySelector('canvas').dataset.lambda) !== 1")
+    page.mouse.click(170, 190)
+    page.wait_for_function("document.querySelector('canvas').parameters[0] !== 1")
     record()
     solves = canvas.evaluate("c => c.measurements.filter(m => m.clockReads)")
     print("Frames including a solve", solves)
     assert len(solves) >= 3
+    seed = read()[:2]
+    select_example(2, [0.3])  # Damped pendulum
+    record()
+    assert read()[:2] == seed
+    select_example(3, [1, 1, 0.3])  # Duffing oscillator
+    record()
+    # Change each Duffing parameter independently. Switching sliders must
+    # leave the other values (including the Float64 default 0.3) intact.
+    for i, x in enumerate((224, 184, 184)):
+        before = parameters()
+        page.mouse.click(x, 190 + 45*i)
+        page.wait_for_selector('canvas[data-idle="true"]')
+        after = parameters()
+        assert [a != b for a, b in zip(after, before, strict=True)] == [j == i for j in range(3)]
+        record()
+    select_example(4, [1])  # Hopf normal form
+    record()
+    select_example(1, [1])  # Same parameter vector, different equations
+    record()
+    assert cases[-1][1] == cases[1][1]
+    # Shorten the integration before switching to an exponentially growing
+    # orbit so the same absolute comparison threshold remains meaningful.
+    page.mouse.click(24, 590)
+    page.wait_for_function("document.querySelector('canvas').samples.length === 102")
+    select_example(5, [])  # Linear saddle, no parameter sliders
+    record(duration=1)
+    assert read()[:2] == seed
+    select_example(1, [1])
+    record(duration=1)
+
     # The Strata scene has fixed logical dimensions. Exercise the radio
     # group, time slider, and clear button while the site is offline.
-    page.mouse.click(34, 439)
+    page.mouse.click(34, 453)
     page.mouse.click(680, 420)
     page.wait_for_function("document.querySelector('canvas').dataset.orbits === '2'")
-    page.mouse.click(96, 594)
-    page.wait_for_function("document.querySelector('canvas').samples.length < 2402")
-    assert len(read()) > 0
-    page.mouse.click(150, 475)
+    page.mouse.click(96, 590)
+    page.wait_for_function("document.querySelector('canvas').samples.length > 102")
+    select_example(3, [1, 1, 0.3])
+    assert canvas.get_attribute("data-orbits") == "2"
+    select_example(1, [1])
+    page.mouse.click(150, 487)
     page.wait_for_function("document.querySelector('canvas').dataset.orbits === '0'")
     assert not read()
     # Inspect the drawing itself, away from the label in the side panel.
@@ -102,19 +149,19 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
         }""")
 
     assert field_pixels() > 0
-    page.mouse.click(34, 309)
+    page.mouse.click(34, 332)
     page.wait_for_selector('canvas[data-idle="true"]')
     assert field_pixels() == 0
     assert not errors, errors
     browser.close()
 
 # Native reference runs only after the offline browser and HTTP server have stopped.
-requests = "".join(f"{v[0]} {v[1]} {lam} 24\n" for lam, v in cases)
+requests = "".join(" ".join(map(str, request)) + "\n" for request, _ in cases)
 reference = subprocess.run([os.getenv("JULIA", "julia"), "--project=" + str(root),
                             str(root / "reference.jl")], input=requests, text=True,
                            stdout=subprocess.PIPE, check=True)
-for (lam, values), line in zip(cases, reference.stdout.splitlines(), strict=True):
+for (request, values), line in zip(cases, reference.stdout.splitlines(), strict=True):
     native = list(map(float, line.split()))
     error = max(abs(a-b) for a, b in zip(values, native, strict=True))
-    print("λ", lam, "seed", values[:2], "max absolute error", error)
+    print("Example, seed, duration, parameters", request, "max absolute error", error)
     assert error < 1e-8

@@ -40,9 +40,10 @@ worker.onmessage = ({data}) => {
   status.hidden = true;
   canvas.dataset.frame = ++frames;
   canvas.dataset.ms = data.ms;
-  canvas.dataset.lambda = data.lambda;
   canvas.dataset.orbits = data.orbits;
   if (data.samples) {
+    canvas.dataset.example = data.example;
+    canvas.parameters = data.parameters;
     canvas.samples = data.samples;
     canvas.measurements ??= [];
     canvas.measurements.push({ms:data.ms, clockReads:data.clockReads});

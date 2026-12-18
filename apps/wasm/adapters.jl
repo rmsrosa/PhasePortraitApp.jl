@@ -3,6 +3,7 @@ using OrdinaryDiffEqTsit5, StaticArrays
 
 # Avoid splatting a runtime-length vector into a vararg constructor.
 WasmTarget.@wasm_overlay function P.with_parameters(s::PlanarSystem, values::Vector{Float64})
+    length(values) == length(s.names) || throw(ArgumentError("Wrong parameter count."))
     return PlanarSystem(s.rhs, s.terms, s.names, copy(values))
 end
 
@@ -16,16 +17,16 @@ WasmTarget.@wasm_overlay function Base.time_ns()
     return UInt64(trunc(ccall((:now, "clock"), Float64, ()) * 1e6))
 end
 
-# The Van der Pol budget holds a scalar and counters. Generic recursivecopy
-# reaches dynamic IdDict code, even with alias_p enabled.
+# The solver only mutates the counters. Share the read-only system for this
+# solve, avoiding generic recursivecopy and its dynamic IdDict operations.
 WasmTarget.@wasm_overlay function Base.deepcopy(b::P.SolveBudget)
     return P.SolveBudget(b.system, b.calls, b.start)
 end
 
-# Van der Pol only. Mirror the native sampling and solver settings, with
+# Mirror the native sampling and solver settings, with
 # explicit in-place dispatch and statically sized points at the output.
 WasmTarget.@wasm_overlay function P.integrate(p, seed)
-    budget = P.SolveBudget(only(p.system.values), 0, 0)
+    budget = P.SolveBudget(p.system, 0, 0)
     problem = ODEProblem{true}(P.oscillator!, [seed[1], seed[2]], (0., p.final_time), budget)
     magnitude = maximum(abs, seed)
     atol = iszero(magnitude) ? 1e-9 : clamp(1e-9 * magnitude, floatmin(Float64), 1e-9)

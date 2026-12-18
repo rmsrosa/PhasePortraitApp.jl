@@ -29,13 +29,15 @@ onmessage = async ({data}) => {
     const orbits = ex.frame(state, data.x ?? -1, data.y ?? -1, data.flags ?? 0);
     const pixels = new Uint8ClampedArray(ex.memory.buffer, 0, 1100*800*4).slice();
     const ms = performance.now()-t;
-    const lambda = ex.damping(state);
-    let samples;
+    let samples, parameters, example;
     if (test) {
+      example = ex.example_index(state);
+      const count = ex.parameters(state);
+      parameters = new Float64Array(ex.memory.buffer, 0, count).slice();
       const n = ex.samples(state);
       samples = new Float64Array(ex.memory.buffer, 0, n*2).slice();
     }
-    postMessage({pixels, ms, lambda, orbits, samples, clockReads}, [pixels.buffer]);
+    postMessage({pixels, ms, orbits, example, parameters, samples, clockReads}, [pixels.buffer]);
   } catch (error) {
     postMessage({error: {message: String(error)}});
   }
