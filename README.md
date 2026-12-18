@@ -46,8 +46,11 @@ julia --project=apps/strata apps/strata/app.jl
   initial condition. Integration proceeds forward for 24 time units.
 - Move λ from 0 to 5. At zero the trajectories are circles in equal units.
   At one, start near the origin and watch the orbit approach a limit cycle.
-- Edit the lower and upper limits for each axis independently. Equal units
-  preserves the limits and centers the plot within the available space.
+- Enter finite axis limits in increasing order with a finite span. Invalid or
+  incomplete edits leave the last valid view in place. Equal units preserves
+  the limits and centers the plot within the available space.
+- If a trajectory overflows or exceeds the solver budget, the other layers
+  remain available. Click a different point or change λ to retry.
 - Toggle the trajectory, direction arrows and nullclines independently.
   The two nullclines mark where the respective velocity components vanish.
 

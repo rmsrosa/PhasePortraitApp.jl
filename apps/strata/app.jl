@@ -14,6 +14,7 @@ Base.@kwdef mutable struct Viewer
     field::Bool = true
     nullclines::Bool = true
     equal::Bool = true
+    failed::Bool = false
 end
 
 function controls!(ui, v)
@@ -29,12 +30,12 @@ function controls!(ui, v)
         end
         end_container!(ui)
     end
-    limits = map(t -> tryparse(Float64, text_buffer_string(t)), v.limits)
-    a,b,c,d = limits
-    if all(!isnothing, limits) && -20 <= a < b <= 20 && -20 <= c < d <= 20
-        v.bounds = limits
+    limits = parsebounds(map(text_buffer_string, v.limits))
+    if isnothing(limits)
+        ui_label!(ui, "Finite min < max required"; color=COLORS[3])
+        ui_label!(ui, "Span must be finite."; color=COLORS[3])
     else
-        ui_label!(ui, "Increasing limits in [-20,20]", color=COLORS[3])
+        v.bounds = limits
     end
     v.equal = ui_toggle!(ui, widget_id("units"), "Equal units", v.equal)
     v.trajectory = ui_toggle!(ui, widget_id("orbit"), "Trajectory", v.trajectory)
@@ -42,7 +43,11 @@ function controls!(ui, v)
     v.nullclines = ui_toggle!(ui, widget_id("zeros"), "Nullclines", v.nullclines)
     ui_label!(ui, "x' = 0"; color=COLORS[2])
     ui_label!(ui, "y' = 0"; color=COLORS[3])
-    ui_label!(ui, "Start: $(round.(v.seed; digits=2))")
+    ui_label!(ui, "Start: $(round.(v.seed; sigdigits=4))")
+    if v.failed && v.trajectory
+        ui_label!(ui, "Trajectory unavailable."; color=COLORS[3])
+        ui_label!(ui, "Try another point or λ."; color=COLORS[3])
+    end
     end_container!(ui)
 end
 
@@ -50,51 +55,78 @@ function viewport(r, v)
     a,b,c,d = v.bounds
     width, height = r.w - 86, r.h - 64
     if v.equal
-        scale = min(width/(b-a), height/(d-c))
-        width, height = scale*(b-a), scale*(d-c)
+        ratio = (b-a) / (d-c)
+        if ratio > width / height
+            height = width / ratio
+        else
+            width = height * ratio
+        end
     end
     return Rect(Float32(r.x+(r.w-width)/2+12), Float32(r.y+(r.h-height)/2-6),
                 Float32(width), Float32(height))
 end
 
+# Clip in data space before converting to Float32 screen coordinates.
+function clip_segment(x, y, u, w, bounds)
+    a, b, c, d = bounds
+    for (lo, hi) in ((a,b), (c,d))
+        min(x,u) > hi && return nothing
+        max(x,u) < lo && return nothing
+        if !(lo <= x <= hi)
+            edge = clamp(x, lo, hi)
+            y += (edge - x) / (u - x) * (w - y)
+            x = edge
+        end
+        if !(lo <= u <= hi)
+            edge = clamp(u, lo, hi)
+            w += (edge - u) / (x - u) * (y - w)
+            u = edge
+        end
+        x, y, u, w = y, x, w, u
+    end
+    return (x, y, u, w)
+end
+
 function portrait!(list, v, box, input, interactive, atlas)
     a,b,c,d = v.bounds
-    sx, sy = box.w/(b-a), box.h/(d-c)
-    px(x) = Float32(box.x + (x-a)*sx)
-    py(y) = Float32(box.y + (d-y)*sy)
+    box.w > 0 && box.h > 0 || return
+    px(x) = Float32(box.x + (x-a)/(b-a) * box.w)
+    py(y) = Float32(box.y + (d-y)/(d-c) * box.h)
     if interactive && input.mouse_clicked
-        x = a + (input.mouse_x-box.x)/sx
-        y = d - (input.mouse_y-box.y)/sy
-        if a <= x <= b && c <= y <= d
+        x = a + (input.mouse_x-box.x)/box.w * (b-a)
+        y = d - (input.mouse_y-box.y)/box.h * (d-c)
+        if validseed((x,y)) && a <= x <= b && c <= y <= d
             v.seed = (x,y)
         end
     end
     p = Portrait(; λ=v.λ, bounds=v.bounds, seed=v.seed, trajectory=v.trajectory,
                  field=v.field, nullclines=v.nullclines, equal=v.equal)
     layers = layers!(v.cache, p)
+    v.failed = trajectory_failed(p, layers)
     draw!(list, box, Fill(rgba(16,30,48)))
     ink = rgba(180,198,218)
     grid = Stroke(rgba(44,64,85), 1f0)
     label(x,y,t) = draw_sdf_text!(list, atlas, x, y, t, 14f0, ink)
     for x in range(a,b; length=5)
         draw!(list, Line(px(x),py(c),px(x),py(d)), grid)
-        label(px(x)-12, py(c)+8, string(round(x; digits=2)))
+        label(px(x)-12, py(c)+8, string(round(x; sigdigits=4)))
     end
     for y in range(c,d; length=5)
         draw!(list, Line(px(a),py(y),px(b),py(y)), grid)
-        label(px(a)-50, py(y)-5, string(round(y; digits=2)))
+        label(px(a)-50, py(y)-5, string(round(y; sigdigits=4)))
     end
     label(px(b)+18,py(c)-5,"x")
     label(px(a)-4,py(d)-19,"y")
     set_clip!(list, box.x,box.y,box.w,box.h)
     for (paths,color,width) in zip(values(layers), COLORS, (1f0,2f0,2f0,2.5f0))
         for path in paths, i in 2:length(path)
-            x,y = path[i-1]
-            u,w = path[i]
+            segment = clip_segment(path[i-1]..., path[i]..., v.bounds)
+            isnothing(segment) && continue
+            x, y, u, w = segment
             draw!(list, Line(px(x),py(y),px(u),py(w)), Stroke(color,width))
         end
     end
-    if v.trajectory
+    if v.trajectory && a <= v.seed[1] <= b && c <= v.seed[2] <= d
         draw!(list, Circle(px(v.seed[1]),py(v.seed[2]),5f0), Fill(rgba(255,255,255)))
     end
 end

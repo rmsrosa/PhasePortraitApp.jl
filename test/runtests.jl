@@ -43,3 +43,60 @@ end
         @test u*dx + v*dy > 0 && abs(u*dy - v*dx) < 1e-12
     end
 end
+
+@testset "Coordinate scales and validation" begin
+    @test parsebounds(("30", "4e2", "-80", "-25")) == (30.,400.,-80.,-25.)
+    for edit in ("", "-", "2e", "NaN", "Inf", "-Inf")
+        @test isnothing(parsebounds((edit, "1", "0", "1")))
+    end
+    cache = Cache()
+    for scale in (1e-100, 100., 1e100)
+        bounds = (-scale, scale, -scale, scale)
+        @test validbounds(bounds)
+        p = Portrait(; bounds, λ=0., seed=(scale,0.))
+        s = layers!(cache, p)
+        @test !trajectory_failed(p, s)
+        @test first(only(s.orbit)) == p.seed
+        @test last(only(s.orbit))[1] / scale ≈ cos(24) atol=1e-5
+        @test !isempty(s.field) && !isempty(s.dx) && !isempty(s.dy)
+        @test all(validseed(pt) for layer in s for line in layer for pt in line)
+    end
+    m = floatmax(Float64)
+    @test validbounds((0., m, 0., nextfloat(0.)))
+    for bounds in ((0.,0.,0.,1.), (0.,1.,2.,1.), (-m,m,0.,1.), (0.,1.,-m,m),
+                   (NaN,1.,0.,1.), (-Inf,1.,0.,1.), (0.,1.,0.,Inf))
+        @test !validbounds(bounds)
+        @test_throws ArgumentError layers!(cache, Portrait(; bounds))
+    end
+    for seed in ((Inf,0.), (1.,-Inf), (0.,NaN))
+        @test !validseed(seed)
+        @test_throws ArgumentError layers!(cache, Portrait(; seed))
+    end
+    @test !validseed((1.,))
+    @test_throws ArgumentError layers!(cache, Portrait(λ=NaN))
+end
+
+@testset "Failed integrations are isolated and cached" begin
+    cache = Cache()
+    original = layers!(cache, Portrait())
+    for seed in ((2e3,0.), (1e200,1.))
+        p = Portrait(; seed)
+        s = layers!(cache, p)
+        @test trajectory_failed(p, s)
+        @test isempty(s.orbit)
+        @test s.field === original.field && s.dy === original.dy
+        @test layers!(cache, p).orbit === s.orbit
+        hidden = Portrait(; seed, trajectory=false)
+        @test !trajectory_failed(hidden, layers!(cache, hidden))
+    end
+    @test !isempty(layers!(cache, Portrait()).orbit)
+end
+
+@testset "Expired solve budget" begin
+    # Simulate a delayed step without sleeping or relying on solver speed.
+    calls = 2 * PhasePortraitApp.CHECK_INTERVAL - 1
+    start = time_ns() - UInt64(PhasePortraitApp.SOLVE_TIME_NS + 1)
+    budget = PhasePortraitApp.SolveBudget(1., calls, start)
+    @test_throws PhasePortraitApp.IntegrationFailure PhasePortraitApp.oscillator!(
+        zeros(2), [1., 0.], budget, 0.)
+end
