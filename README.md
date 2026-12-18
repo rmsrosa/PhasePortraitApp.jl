@@ -13,7 +13,7 @@ Van der Pol oscillator.
 For a quick start, open the [experimental WebAssembly app](https://rmsrosa.github.io/PhasePortraitApp.jl/)
 in a browser with WasmGC support. It runs locally without a Julia installation.
 
-For the full editor, install [Juliaup](https://julialang.org/install/), then run these
+To run Genie or native Strata, install [Juliaup](https://julialang.org/install/), then run these
 commands from the repository root. Julia 1.12 is the intended minimum. Use the
 current stable release for development.
 
@@ -54,11 +54,11 @@ julia --project=apps/strata apps/strata/app.jl --backend=cpu
 
 ### Experimental static browser build
 
-The [WebAssembly build](apps/wasm/README.md) reuses the Strata view. Choose a
-system from the menu and adjust its parameters. The axes and slider ranges
-are fixed in this build. The equation editor is available in Genie and native
-Strata. [GitHub Pages releases](apps/wasm/README.md#github-pages) are manual,
-so the published version can lag behind this checkout.
+The [WebAssembly build](apps/wasm/README.md) reuses the Strata view and editor.
+Scroll the left panel to reach the axis limits, layer controls and final
+time. You can also use Tab to move between text fields.
+[GitHub Pages releases](apps/wasm/README.md#github-pages) are manual, so the
+published version can lag behind this checkout.
 
 ## Choosing or editing a system
 
@@ -66,7 +66,7 @@ Load the Van der Pol oscillator, damped pendulum, Duffing oscillator, Hopf
 normal form or linear saddle from the menu. Each example loads its own
 parameter defaults. The axes, starting points and integration time stay in place.
 
-In Genie or native Strata, edit either right-hand side and press **Enter** or
+Edit either right-hand side and press **Enter** or
 **Tab**, click outside the field or choose **Apply equations**. For example, try `y` and `-k*x-b*y`.
 Two sliders appear for `k` and `b`. A name used in both equations gets one
 slider. New parameters start at 1 with limits −5 and 5. Editing a formula
@@ -118,7 +118,7 @@ by first appearance across the two fields.
 - If a trajectory overflows or exceeds the solver budget, the other layers
   remain available. Click a different point or change a parameter to retry.
 - **Grid density** sets the number of field samples per axis (5 to 41,
-  default 19). Pink diamonds mark fixed points. Clearing trajectories
+  default 19). Pink markers show fixed points. Clearing trajectories
   leaves these markers in place.
 - Toggle the trajectories, direction arrows and nullclines independently.
   Dashed nullclines mark where the respective velocity components vanish.

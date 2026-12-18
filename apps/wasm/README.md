@@ -1,5 +1,14 @@
 # Static phase portrait prototype
 
+Choose an example or edit either equation directly. Try `y` and `-κ*x-b*y`
+to explore a damped oscillator with two adjustable parameters. Press Enter,
+Tab or click outside the field to apply an edit. Invalid input keeps the last
+valid portrait. Scroll the left panel or drag its scrollbar for more controls.
+You can edit each parameter range, both axes and the final integration time
+or use the adjacent arrows to step by one. See the [equation syntax](../../README.md#equation-syntax).
+
+## Local build
+
 This is a separate Julia **build** environment. It follows the
 [Strata compilation guide](https://github.com/dustinthomas/Strata.jl/blob/31da1fa9aaf7c3b2869395fac8ca11629715ff15/docs/src/guides/wasm.md)
 and pins Strata by commit because it uses internal font helpers from
@@ -57,7 +66,9 @@ It checks for requests outside that prefix and WebSockets, shuts down HTTP,
 takes the browser offline, exercises the canvas and collects trajectory samples.
 The test selects all five systems from the Strata menu, changes each Duffing
 slider separately, and switches between systems with the same parameter
-values. It checks that multiple starting points survive a change of system.
+values. It also edits custom equations, checks parameter discovery and
+reordering, tries invalid input, scrolls the panel and exercises the stepper
+buttons. Multiple starting points must survive a change of system.
 After the browser exits, native Julia recomputes the recorded trajectories
 using the same initial points, durations and parameters. The maximum absolute
 coordinate difference must be below 1e-8. The saddle case uses one time unit
@@ -87,8 +98,7 @@ compiled to 224,263 bytes. Chromium 156 passed 14 valid equation pairs and
 22 rejection cases. This size is for the standalone module only.
 
 This probe tests user-entered strings separately. The static viewer uses
-the same Julia parser when loading an example. It displays both equations
-read-only.
+the same Julia parser when loading an example or applying an edit.
 
 ## Reproducing the upstream baseline
 
@@ -112,10 +122,18 @@ the new example's parameter defaults and keeps the starting points, duration,
 grid and layer settings. The panel shows one slider per parameter, including
 three for Duffing and none for the saddle.
 
-The bounds are [−3, 3] × [−4, 4] and the duration slider spans 1–48.
-The canvas is 1100 × 800 logical pixels
-scaled by CSS. It uses the CPU renderer, so the host only transfers pointer
-events and copies RGBA pixels. There is no independent JavaScript plotter.
+The canvas uses Strata's CPU renderer at 1100 × 800 logical pixels. The
+browser runs the same `controls!` function as the native viewer. Strata
+reserves the input rectangles. After layout, `editor.jl` sends their position,
+label and current value to the host, which places native HTML text fields
+over the scaled canvas. This gives the browser control of the caret, selection,
+clipboard and text composition. Committed text crosses the worker boundary
+as UTF-8. Julia applies the shared parser and validates the limits and time.
+The host never evaluates the equations.
+
+Text inputs use browser fonts. Strata slider labels use the baked atlas,
+including basic Greek letters. Other scripts may show a fallback glyph on
+the canvas even if they display correctly in the text boxes.
 
 [Element Viewer](https://github.com/dustinthomas/Strata.jl/tree/31da1fa9aaf7c3b2869395fac8ca11629715ff15/examples/web/element_viewer)
 supplies the font-atlas codec and system-info overlay. The
@@ -172,8 +190,6 @@ and time budget. No fixed-step fallback is used.
 
 The solver settings are still duplicated in the adapter. Any future change
 to the native integration settings should be checked against this build.
-A full editor still needs text input, focus and keyboard handling, and a
-glyph policy for user-defined parameter names. The experimental Pages build uses CPU rendering.
 Broader browser testing and a CPU versus WebGL2 comparison remain open.
 
 ## Original prototype measurements

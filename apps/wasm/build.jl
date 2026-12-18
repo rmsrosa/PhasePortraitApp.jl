@@ -8,33 +8,6 @@ const SHIMS = joinpath(pkgdir(Strata), "examples/web/element_viewer/src/shims")
 include(joinpath(SHIMS, "fonts.jl"))
 include(joinpath(SHIMS, "sysinfo.jl"))
 
-const EXAMPLE_NAMES = [example.name for example in EXAMPLES]
-
-function browser_controls!(ui, v)
-    begin_panel!(ui, "Planar system"; width=344f0, gap=5f0, padding=Edges(12f0))
-    # The native selector reserves the first entry for custom equations.
-    current = v.selection - Int32(1)
-    selected = ui_dropdown!(ui, widget_id("examples"), current, EXAMPLE_NAMES; width=272f0)
-    if selected != current
-        load_example!(v, EXAMPLES[selected])
-        v.selection = selected + Int32(1)
-    end
-    ui_label!(ui, "x' = " * v.system.rhs[1])
-    ui_label!(ui, "y' = " * v.system.rhs[2])
-    for (i, p) in enumerate(v.settings)
-        value = ui_slider!(ui, widget_id("parameter$i"), p.name, Float32(p.value),
-                           Float32(p.lo), Float32(p.hi); width=260f0)
-        if value != Float32(p.value)
-            v.settings[i] = Parameter(p.name, value, p.lo, p.hi)
-        end
-    end
-    layer_controls!(ui, v)
-    v.final_time = Float64(ui_slider!(ui, widget_id("time"), "Final time",
-        Float32(v.final_time), 1f0, 48f0; width=260f0))
-    v.trajectory && v.failed && ui_label!(ui, "Trajectory unavailable."; color=COLORS[3])
-    end_container!(ui)
-end
-
 struct Browser
     viewer::Viewer
     ui::UIContext
@@ -42,19 +15,23 @@ struct Browser
     fb::Framebuffer
 end
 
+include("editor.jl")
+
 reserve(n::Int32) = WasmTarget.linear_mem_ensure!(n)
 function start(n::Int32)
     ui = UIContext(atlas_from_linear(n), InputState())
     return Browser(Viewer(system=PhasePortraitApp.DEFAULT_SYSTEM), ui, DrawList(16384), Framebuffer(1100,800))
 end
 
-function frame(b::Browser, x::Float32, y::Float32, flags::Int32)
+function frame(b::Browser, x::Float32, y::Float32, flags::Int32, wheel::Float32)
     input = b.ui.input
+    input.wheel_y = wheel
     input.mouse_x = x
     input.mouse_y = y
     input.mouse_down = (flags & 1) != 0
     input.mouse_clicked = (flags & 2) != 0
     render!(b.list, b.viewer, b.ui, 1100f0, 800f0, AppMetrics(); panel! = browser_controls!)
+    publish_fields(b)
     clear!(b.fb, b.ui.theme.bg)
     execute!(b.fb, b.list, b.ui.atlas)
     reserve(Int32(4length(b.fb.pixels)))
@@ -91,14 +68,17 @@ end
 mkpath(OUT)
 println("Baking atlas")
 flush(stdout)
-write(joinpath(OUT, "atlas.bin"), encode_glass_atlas(bake_glass_atlas(joinpath(@__DIR__, "../strata"))))
+atlas = bake_glass_atlas(joinpath(@__DIR__, "../strata"))
+# Parameter labels can contain Greek letters beyond those in the built-in examples.
+_bake_charset!(atlas, UInt32.(collect("ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩαβγδεζηθικλμνξοπρςστυφχψω")))
+write(joinpath(OUT, "atlas.bin"), encode_glass_atlas(atlas))
 const E = WasmTarget.Entry
 entries = [E(reserve, (Int32,)), E(start, (Int32,)),
-           E(frame, (Browser, Float32, Float32, Int32)),
+           E(frame, (Browser, Float32, Float32, Int32, Float32)), E(edit, (Browser, Int32, Int32)),
            E(samples, (Browser,)), E(example_index, (Browser,)), E(parameters, (Browser,))]
 println("Compiling")
 flush(stdout)
-@time bytes = WasmTarget.compile(entries; config=WasmTarget.Config(host_modules=["clock"]))
+@time bytes = WasmTarget.compile(entries; config=WasmTarget.Config(host_modules=["clock", "editor"]))
 write(joinpath(OUT, "app.wasm"), bytes)
 println(length(bytes), " bytes")
 for file in ("index.html", "host.js", "worker.js")

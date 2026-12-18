@@ -1,5 +1,20 @@
 let ex, state, test;
 let clockReads = 0;
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
+let panel;
+const editor = {
+  panel(top, height, overlays, xmin, xmax, ymin, ymax, time) {
+    panel = {top, height, overlays, bounds:[xmin, xmax, ymin, ymax], time, fields:[]};
+  },
+  field(slot, x, y, w, h, labelSize, valueSize) {
+    const bytes = new Uint8Array(ex.memory.buffer, 0, labelSize + valueSize);
+    const label = decoder.decode(bytes.subarray(0, labelSize));
+    const value = decoder.decode(bytes.subarray(labelSize));
+    panel.fields.push({slot, x, y, w, h, label, value});
+  }
+};
+
 async function load(path) {
   const response = await fetch(path);
   if (!response.ok) throw Error(path + ' ' + response.status);
@@ -10,6 +25,7 @@ async function init() {
   const [wasm, atlas] = await Promise.all([load('./app.wasm'), load('./atlas.bin')]);
   const {instance} = await WebAssembly.instantiate(wasm, {
     dart: {stackTraceGetCurrent: () => new Error().stack, print: () => {}, stringFromAsciiBytes: () => ""},
+    editor,
     clock: {now: () => { clockReads++; return performance.now(); }}
   });
   ex = instance.exports;
@@ -26,7 +42,13 @@ onmessage = async ({data}) => {
     }
     clockReads = 0;
     const t = performance.now();
-    const orbits = ex.frame(state, data.x ?? -1, data.y ?? -1, data.flags ?? 0);
+    if (data.slot) {
+      const bytes = encoder.encode(data.value);
+      ex.reserve(bytes.length);
+      new Uint8Array(ex.memory.buffer).set(bytes);
+      ex.edit(state, data.slot, bytes.length);
+    }
+    const orbits = ex.frame(state, data.x ?? -1, data.y ?? -1, data.flags ?? 0, data.wheel ?? 0);
     const pixels = new Uint8ClampedArray(ex.memory.buffer, 0, 1100*800*4).slice();
     const ms = performance.now()-t;
     let samples, parameters, example;
@@ -37,7 +59,7 @@ onmessage = async ({data}) => {
       const n = ex.samples(state);
       samples = new Float64Array(ex.memory.buffer, 0, n*2).slice();
     }
-    postMessage({pixels, ms, orbits, example, parameters, samples, clockReads}, [pixels.buffer]);
+    postMessage({pixels, panel, ms, orbits, example, parameters, samples, clockReads}, [pixels.buffer]);
   } catch (error) {
     postMessage({error: {message: String(error)}});
   }
