@@ -45,6 +45,10 @@ julia --project=apps/strata apps/strata/app.jl
 - In **Single trajectory**, each click replaces the starting point. In
   **Multiple trajectories**, each click adds an orbit. Returning to single
   mode keeps the latest point. **Clear orbits** removes all starting points.
+- **Cursor** shows the coordinates under the pointer and clears outside the
+  plot. Both equations appear on separate lines above the controls.
+- Arrowheads on the orbits indicate forward time. The starting dots and
+  curves use matching colors from a repeating five-color palette.
 - Type values directly or use the up/down arrows to change a limit or the
   final time by one unit. Set **Final time** to a finite, positive number to
   integrate from zero to that time (default 24). Incomplete or invalid edits

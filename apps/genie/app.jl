@@ -1,5 +1,8 @@
 using Genie, Stipple, Stipple.ReactiveTools, StipplePlotly
 using PhasePortraitApp
+include("../orbits.jl")
+
+const ORBIT_COLORS = ("#3f48be", "#50751b", "#883db6", "#0875a8", "#87532f")
 
 function trace(paths, color, width)
     x, y = Union{Nothing,Float64}[], Union{Nothing,Float64}[]
@@ -14,18 +17,32 @@ function trace(paths, color, width)
     return (; x, y, type="scatter", mode="lines", line=(; color, width))
 end
 
-function figure_for(s, p, seeds)
+function direction_trace(path, bounds, color)
+    indices = arrow_indices(path, bounds)
+    # Plotly uses the preceding hidden marker to orient each visible arrow.
+    points = Point[path[j] for i in indices for j in (i-1, i)]
+    marker = (; symbol="arrow", angleref="previous", size=repeat([0, 14], length(indices)),
+              color, line=(width=0,))
+    return (; x=first.(points), y=last.(points), mode="markers", marker, name="Direction")
+end
+
+function figure_for(s, p, seeds, cache)
     markers = p.trajectory ? seeds : Point[]
     equilibria = fixedpoints(p)
     a,b,c,d = p.bounds
     data = Any[trace(s.field, "#89a7b6", 1.1), trace(s.dx, "#099384", 2),
-               trace(s.dy, "#dc762b", 2), trace(s.orbit, "#3f48be", 2.6),
-               (; x=first.(markers),
-                  y=last.(markers), mode="markers",
-                  marker=(size=11, color="#242565", line=(width=2, color="white"))),
-               (; x=first.(equilibria), y=last.(equilibria), mode="markers",
-                  marker=(symbol="diamond", size=12, color="#bd315a",
-                          line=(width=2, color="white")))]
+               trace(s.dy, "#dc762b", 2)]
+    directions = Any[]
+    for (path, color) in visible_orbits(cache, markers, ORBIT_COLORS)
+        push!(data, (; trace((path,), color, 2.6)..., name="Orbit"))
+        push!(directions, direction_trace(path, p.bounds, color))
+    end
+    append!(data, directions)
+    colors = [ORBIT_COLORS[mod1(i, length(ORBIT_COLORS))] for i in eachindex(markers)]
+    push!(data, (; x=first.(markers), y=last.(markers), mode="markers", name="Start",
+                 marker=(size=11, color=colors, line=(width=2, color="white"))),
+          (; x=first.(equilibria), y=last.(equilibria), mode="markers", name="Fixed point",
+             marker=(symbol="diamond", size=12, color="#bd315a", line=(width=2, color="white"))))
     axis(lo, hi, name) = (; range=[lo,hi], title=(text=name,), fixedrange=true,
                            constrain="domain", gridcolor="#e3ebf0", zerolinecolor="#8399aa")
     layout = (; xaxis=axis(a,b,"x"),
@@ -96,22 +113,33 @@ end
         else
             ""
         end
-        figure = figure_for(paths, state, seeds)
+        figure = figure_for(paths, state, seeds, memo)
     end
 end
 
 # Plotly's point-click event snaps to traces. Map the plot background instead.
 @mounted Explorer raw"""
-document.querySelector('#chart').addEventListener('click', e => {
-  const g = e.currentTarget.querySelector('.js-plotly-plot')
+const chart = document.querySelector('#chart')
+const cursor = document.querySelector('#cursor')
+function coordinates(e) {
+  const g = chart.querySelector('.js-plotly-plot')
   if (!g?._fullLayout) return
   const {xaxis:x, yaxis:y} = g._fullLayout
   const box = g.getBoundingClientRect()
   const u = e.clientX - box.left - x._offset
   const v = e.clientY - box.top - y._offset
   if (u>=0 && u<=x._length && v>=0 && v<=y._length)
-    this.starts = [...(this.multiple ? this.starts : []), x.p2d(u), y.p2d(v)]
+    return [x.p2d(u), y.p2d(v)]
+}
+chart.addEventListener('click', e => {
+  const point = coordinates(e)
+  if (point) this.starts = [...(this.multiple ? this.starts : []), ...point]
 })
+document.addEventListener('pointermove', e => {
+  const point = coordinates(e)
+  cursor.textContent = point ? point.map(x => Number(x.toPrecision(4))).join(', ') : ' , '
+})
+document.addEventListener('pointerleave', () => { cursor.textContent = ' , ' })
 """
 
 function number_box(key, label)

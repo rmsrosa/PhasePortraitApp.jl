@@ -3,7 +3,7 @@
   <h1>Van der Pol oscillator</h1>
   <section>
     <aside>
-      <div>x′ = y &nbsp; · &nbsp; y′ = λ(1 − x²)y − x</div>
+      <div>x′ = y<br>y′ = λ(1 − x²)y − x</div>
       <h3><output>{{Number(damping.toPrecision(5))}}</output><label for="lambda">Parameter λ</label></h3>
       <input id="lambda" type="range" :min="slider_limits[0]" :max="slider_limits[1]" step="any" v-model.number="damping">
       <div class="pairs">
@@ -26,7 +26,7 @@
           v-on:change="multiple = true"> Multiple trajectories</label>
       </div>
       <button class="clear" v-on:click="starts = []">Clear orbits</button>
-      <p>Start · {{starts.length ? starts.slice(-2).map(x => Number(x.toPrecision(4))).join(', ') : '—'}}</p>
+      <p class="coordinates">Start: ({{starts.length ? starts.slice(-2).map(x => Number(x.toPrecision(4))).join(', ') : ' , '}})<br>Cursor: (<span id="cursor"> , </span>)</p>
       <div class="time">Final time<!--time--></div>
     </aside>
     <article>

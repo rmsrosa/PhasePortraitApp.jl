@@ -167,3 +167,26 @@ end
     mixed = layers!(cache, p, Point[p.seed, (1e200,1.)])
     @test length(mixed.orbit) == 1 && trajectory_failed(p, mixed, 2)
 end
+
+include("../apps/orbits.jl")
+
+@testset "Forward arrows and orbit colors" begin
+    p = Portrait(λ=0.)
+    cache = Cache()
+    path = only(layers!(cache, p).orbit)
+    indices = arrow_indices(path, p.bounds)
+    @test 2 <= length(indices) <= 6
+    @test any(i -> path[i][2] > 0, indices)
+    @test any(i -> path[i][2] < 0, indices)
+    for i in indices
+        x, y = path[i]
+        dx, dy = path[i] .- path[i-1]
+        @test dx*y - dy*x > 0
+    end
+    @test isempty(arrow_indices(fill((0.,0.), 100), p.bounds))
+    @test isempty(arrow_indices(path, (5.,6.,5.,6.)))
+    seeds = Point[(1.,0.), (1e200,1.), (1.,1.), (2.,0.)]
+    layers!(cache, Portrait(), seeds)
+    series = collect(visible_orbits(cache, seeds, (:blue, :green, :purple)))
+    @test last.(series) == [:blue, :purple, :blue]
+end
