@@ -2,16 +2,28 @@ body { margin:0; background:#f2f6f9; color:#192e46; font:16px system-ui,sans-ser
 #studio { max-width:1240px; margin:auto; padding:4vh 4vw }
 #studio h1 { font-size:32px; letter-spacing:-1px; margin:6px 0 20px }
 #studio small { font-weight:700; color:#3f48be; letter-spacing:2px }
-#studio section { display:grid; grid-template-columns:260px 1fr; gap:18px }
+#studio section { display:grid; grid-template-columns:295px 1fr; gap:18px }
 #studio aside,#studio article { background:white; border:1px solid #dce5eb; border-radius:16px; padding:22px }
 #studio article { min-width:0; display:flex; flex-direction:column }
-#studio h3 { font-size:14px; margin:22px 0 10px }
-#studio label { display:block; line-height:2; cursor:pointer }
+#studio h3 { font-size:14px; margin:12px 0 4px }
+#studio label { display:block; line-height:1.75; cursor:pointer }
 #studio input { accent-color:#3f48be; cursor:pointer }
 #studio input[type=range] { width:100% }
-#studio input[type=number] { padding:8px; width:40%; border:1px solid #cdd8e0; border-radius:6px; box-sizing:border-box }
+#studio input[type=number] { padding:8px; width:100%; border:1px solid #cdd8e0; border-radius:6px; box-sizing:border-box }
 #studio output { float:right; font-weight:600 }
 #studio footer { text-align:center; font-size:14px; color:#47627a }
 #chart { flex:1; min-height:460px; height:68vh }
 #chart .nsewdrag { cursor:crosshair }
 @media(max-width:740px) { #studio section {grid-template-columns:1fr} #chart {min-height:350px} }
+#studio aside { font-size:14px }
+#studio .pairs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 12px; color:#56697c; font-size:13px }
+#studio .number-box { position:relative; margin-top:3px }
+#studio .number-box input { padding-right:27px; appearance:textfield; cursor:text }
+#studio .number-box input::-webkit-inner-spin-button { appearance:none }
+#studio .steppers { position:absolute; right:6px; top:4px; display:grid }
+#studio button { cursor:pointer; color:#243b55; border:0; border-radius:5px; background:#eef2f7 }
+#studio .steppers button { font-size:9px; height:13px; line-height:10px; padding:0 5px }
+#studio button:hover { background:#dce4f7 }
+#studio .mode { border-top:1px solid #dce5eb; margin:10px 0; padding-top:8px }
+#studio .clear { padding:8px; width:100%; font-weight:600 }
+#studio .time { display:grid; grid-template-columns:1fr 1fr; align-items:center }

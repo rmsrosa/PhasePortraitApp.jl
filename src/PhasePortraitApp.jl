@@ -4,8 +4,10 @@ using OrdinaryDiffEqTsit5: ODEProblem, Tsit5, solve, SciMLBase
 import Contour
 
 export Portrait, Cache, layers!, velocity, Point, Path
+export fixedpoints, parse_limits, DENSITIES
 export validbounds, validseed, parsebounds, parse_final_time, trajectory_failed
 
+const DENSITIES = 5:41
 const Point = NTuple{2,Float64}
 const Path = Vector{Point}
 const Bounds = NTuple{4,Float64}
@@ -16,6 +18,7 @@ Base.@kwdef struct Portrait
     final_time::Float64 = 24.0
     seed::Point = (2., 0.)
     trajectory::Bool = true
+    density::Int = 19
     field::Bool = true
     nullclines::Bool = true
     equal::Bool = true
@@ -24,12 +27,22 @@ end
 const BOUNDS_MESSAGE = "Use finite, increasing limits with finite spans."
 const TIME_MESSAGE = "Final time must be finite and positive."
 const SEED_MESSAGE = "Choose a finite initial point."
-const SOLVE_MESSAGE = "Trajectory unavailable. Try another initial point or λ."
+const SOLVE_MESSAGE = "Trajectory unavailable for at least one starting point. Try changing λ or final time."
+
+function valid_limits(lo, hi)
+    lo isa Real && hi isa Real || return false
+    return isfinite(lo) && isfinite(hi) && 0 < Float64(hi) - Float64(lo) < Inf
+end
+
+function parse_limits(lower, upper)
+    lo, hi = tryparse(Float64, lower), tryparse(Float64, upper)
+    return valid_limits(lo, hi) ? (lo, hi) : nothing
+end
 
 function validbounds(bounds)
-    length(bounds) == 4 && all(x -> x isa Real && isfinite(x), bounds) || return false
-    a, b, c, d = Float64.(bounds)
-    return 0 < b - a < Inf && 0 < d - c < Inf
+    length(bounds) == 4 || return false
+    a, b, c, d = bounds
+    return valid_limits(a, b) && valid_limits(c, d)
 end
 
 validseed(seed) = length(seed) == 2 && all(x -> x isa Real && isfinite(Float64(x)), seed)
@@ -77,11 +90,14 @@ function oscillator!(du, u, budget, t)
     return nothing
 end
 
-function integrate(p)
+# x′ = 0 implies y = 0, leaving y′ = -x for every λ.
+fixedpoints(::Portrait) = ((0.0, 0.0),)
+
+function integrate(p, seed)
     budget = SolveBudget(p.λ, 0, 0)
-    problem = ODEProblem(oscillator!, collect(p.seed), (0., p.final_time), budget)
+    problem = ODEProblem(oscillator!, collect(seed), (0., p.final_time), budget)
     # Scale absolute tolerance down for very small orbits.
-    magnitude = maximum(abs, p.seed)
+    magnitude = maximum(abs, seed)
     atol = iszero(magnitude) ? 1e-9 : clamp(1e-9 * magnitude, floatmin(Float64), 1e-9)
     # Bound plot memory independently of the requested integration duration.
     intervals = ceil(Int, clamp(p.final_time / 0.02, 1, 6000))
@@ -99,13 +115,14 @@ function integrate(p)
 end
 
 # A failed solve is cached like any other result until the seed, λ or final time changes.
-trajectory_failed(p, layers) = p.trajectory && isempty(layers.orbit)
+trajectory_failed(p, layers, count=1) = p.trajectory && length(layers.orbit) < count
 
 function arrows(p)
     a, b, c, d = p.bounds
-    h = min(b-a, d-c) / 60
+    n = p.density + 1
+    h = min(b-a, d-c) / (3n)
     paths = Path[]
-    for x in range(a,b; length=21)[2:end-1], y in range(c,d; length=21)[2:end-1]
+    for x in range(a,b; length=n+1)[2:end-1], y in range(c,d; length=n+1)[2:end-1]
         u, v = velocity(x, y, p.λ)
         speed = hypot(u, v)
         isfinite(speed) && speed > 0 || continue
@@ -139,11 +156,13 @@ mutable struct Slot{K,V}
 end
 
 struct Cache
-    orbit::Slot{Tuple{Float64,Point,Float64},Vector{Path}}
-    field::Slot{Tuple{Float64,Bounds},Vector{Path}}
+    orbit::Slot{Tuple{Float64,Float64,Path},Vector{Path}}
+    solutions::Dict{Point,Vector{Path}}
+    field::Slot{Tuple{Float64,Bounds,Int},Vector{Path}}
     curves::Slot{Tuple{Float64,Bounds},NTuple{2,Vector{Path}}}
-    Cache() = new(Slot{Tuple{Float64,Point,Float64},Vector{Path}}(nothing, Path[]),
-                  Slot{Tuple{Float64,Bounds},Vector{Path}}(nothing, Path[]),
+    Cache() = new(Slot{Tuple{Float64,Float64,Path},Vector{Path}}(nothing, Path[]),
+                  Dict{Point,Vector{Path}}(),
+                  Slot{Tuple{Float64,Bounds,Int},Vector{Path}}(nothing, Path[]),
                   Slot{Tuple{Float64,Bounds},NTuple{2,Vector{Path}}}(nothing, (Path[],Path[])))
 end
 
@@ -155,16 +174,41 @@ function cached!(slot, key, compute, p)
     return slot.value
 end
 
+# Retain only the active initial points. Adding one point costs one solve.
+function orbits!(cache, p, seeds)
+    slot = cache.orbit
+    old = slot.key
+    if isnothing(old) || old[1] != p.λ || old[2] != p.final_time
+        empty!(cache.solutions)
+    elseif old[3] == seeds
+        return slot.value
+    else
+        active = Set(seeds)
+        filter!(pair -> first(pair) in active, cache.solutions)
+    end
+    paths = Path[]
+    for seed in seeds
+        solution = get!(cache.solutions, seed) do
+            integrate(p, seed)
+        end
+        append!(paths, solution)
+    end
+    slot.key = (p.λ, p.final_time, copy(seeds))
+    slot.value = paths
+    return paths
+end
+
 """Return read-only paths in data coordinates. Use one cache per viewer."""
-function layers!(cache, p)
+function layers!(cache, p, seeds::Path=Point[p.seed])
     validbounds(p.bounds) || throw(ArgumentError(BOUNDS_MESSAGE))
     valid_final_time(p.final_time) || throw(ArgumentError(TIME_MESSAGE))
-    validseed(p.seed) || throw(ArgumentError(SEED_MESSAGE))
+    p.density in DENSITIES || throw(ArgumentError("Invalid grid density"))
+    validseed(p.seed) && all(validseed, seeds) || throw(ArgumentError(SEED_MESSAGE))
     isfinite(p.λ) || throw(ArgumentError("Parameter must be finite"))
     key = (p.λ, p.bounds)
-    field = p.field ? cached!(cache.field, key, arrows, p) : Path[]
+    field = p.field ? cached!(cache.field, (key..., p.density), arrows, p) : Path[]
     dx, dy = p.nullclines ? cached!(cache.curves, key, zerosets, p) : (Path[],Path[])
-    orbit = p.trajectory ? cached!(cache.orbit, (p.λ, p.seed, p.final_time), integrate, p) : Path[]
+    orbit = p.trajectory ? orbits!(cache, p, seeds) : Path[]
     return (; field, dx, dy, orbit)
 end
 

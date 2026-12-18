@@ -123,3 +123,47 @@ end
         @test collect(last(orbit)) ≈ [2cos(t), -2sin(t)] atol=5e-5
     end
 end
+
+@testset "Grid density, parameter limits and equilibria" begin
+    @test parse_limits("-2", "7.5") == (-2., 7.5)
+    for limits in (("", "5"), ("1", "1"), ("3", "-1"), ("0", "Inf"))
+        @test isnothing(parse_limits(limits...))
+    end
+    cache = Cache()
+    initial = layers!(cache, Portrait())
+    for density in (5, 14, 41)
+        s = layers!(cache, Portrait(; density))
+        @test length(s.field) == density^2 - isodd(density)
+        @test s.orbit === initial.orbit && s.dx === initial.dx && s.dy === initial.dy
+    end
+    @test_throws ArgumentError layers!(cache, Portrait(density=0))
+    for λ in (-2., 0., 6.)
+        point = only(fixedpoints(Portrait(; λ)))
+        @test point == (0., 0.)
+        @test velocity(point..., λ) == (0., 0.)
+    end
+end
+
+@testset "Orbit selection and caching" begin
+    cache = Cache()
+    p = Portrait()
+    seeds = Point[p.seed]
+    first_orbit = only(layers!(cache, p, seeds).orbit)
+    push!(seeds, (1., -1.))
+    pair = layers!(cache, p, seeds)
+    @test first.(pair.orbit) == seeds
+    @test first(pair.orbit) === first_orbit
+    @test layers!(cache, Portrait(density=12), seeds).orbit === pair.orbit
+    @test isempty(layers!(cache, Portrait(trajectory=false), seeds).orbit)
+    @test layers!(cache, p, seeds).orbit === pair.orbit
+    changed = layers!(cache, Portrait(λ=0.), seeds)
+    @test first.(changed.orbit) == seeds && first(changed.orbit) !== first_orbit
+    shortened = layers!(cache, Portrait(λ=0., final_time=1.), seeds)
+    @test length.(shortened.orbit) == [51, 51]
+    empty!(seeds)
+    cleared = layers!(cache, p, seeds)
+    @test isempty(cleared.orbit) && isempty(cache.solutions)
+    @test !trajectory_failed(p, cleared, 0)
+    mixed = layers!(cache, p, Point[p.seed, (1e200,1.)])
+    @test length(mixed.orbit) == 1 && trajectory_failed(p, mixed, 2)
+end

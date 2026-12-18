@@ -18,9 +18,27 @@ with sync_playwright() as playwright:
             f"return g?.data?.length && ({condition}) }}"
         )
 
-    check("g.data.length === 5 && g.layout.yaxis.scaleanchor === 'x'")
+    check("g.data.length === 6 && g.layout.yaxis.scaleanchor === 'x'")
     page.locator(".nsewdrag").click(position={"x": 100, "y": 180})
     check("g.data[4].x[0] !== 2 && g.data[4].x[0] === g.data[3].x[0]")
+    check("g.data[5].x[0] === 0 && g.data[5].y[0] === 0")
+    page.get_by_label("Multiple trajectories").check()
+    page.locator(".nsewdrag").click(position={"x": 150, "y": 130})
+    check("g.data[4].x.length === 2 && g.data[3].x.length === 2404")
+    page.get_by_label("Single trajectory").check()
+    check("g.data[4].x.length === 1")
+    page.get_by_role("button", name="Clear orbits").click()
+    check("!g.data[4].x.length && !g.data[3].x.length && g.data[5].x.length === 1")
+    page.locator(".nsewdrag").click(position={"x": 100, "y": 180})
+    check("g.data[4].x.length === 1")
+    page.locator("#density").fill("9")
+    check("g.data[0].x.length === 480")
+    page.get_by_role("button", name="Increase x maximum").click()
+    check("g.layout.xaxis.range[1] === 4")
+    page.get_by_role("button", name="Decrease λ minimum").click()
+    page.wait_for_function("document.querySelector('#lambda').min === '-1'")
+    page.get_by_role("button", name="Increase Final time").click()
+    check("g.data[3].x.length === 1252")
     page.locator("#field").uncheck()
     check("g.data[0].x.length === 0")
     page.locator("#lambda").fill("0")
@@ -31,7 +49,7 @@ with sync_playwright() as playwright:
     check("g.layout.xaxis.range[0] === -5 && !g.layout.yaxis.scaleanchor")
 
     def edit(label, value):
-        control = page.get_by_label(label)
+        control = page.get_by_label(label, exact=True)
         control.fill(value)
         control.press("Tab")
 
@@ -66,7 +84,7 @@ with sync_playwright() as playwright:
     page.locator("#field").uncheck()
     page.locator("#trajectory").uncheck()
     page.locator("#nullclines").uncheck()
-    check("g.data.every(trace => trace.x.length === 0)")
+    check("g.data.slice(0,5).every(trace => trace.x.length === 0)")
     assert not errors, errors
     browser.close()
     print("Web interactions passed")

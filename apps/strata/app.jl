@@ -9,9 +9,12 @@ Base.@kwdef mutable struct Viewer
     λ::Float32 = 1f0
     final_time::Float64 = Portrait().final_time
     time_input::TextBuffer = TextBuffer(string(final_time))
-    limits::NTuple{4,TextBuffer} = TextBuffer.(("-3", "3", "-4", "4"))
+    inputs::Vector{TextBuffer} = TextBuffer.(["0", "5", "-3", "3", "-4", "4"])
+    λbounds::NTuple{2,Float32} = (0f0, 5f0)
+    density::Int = Portrait().density
+    mode::Int32 = 1
     bounds::NTuple{4,Float64} = Portrait().bounds
-    seed::NTuple{2,Float64} = Portrait().seed
+    seeds::Path = [Portrait().seed]
     trajectory::Bool = true
     field::Bool = true
     nullclines::Bool = true
@@ -19,14 +22,76 @@ Base.@kwdef mutable struct Viewer
     failed::Bool = false
 end
 
+const MODES = ["Single trajectory", "Multiple trajectories"]
+const FIXED_COLOR = rgba(252, 90, 134)
+
+function stepper!(ui, key, buffer)
+    ui_text_input!(ui, widget_id(key), buffer; width=94f0, height=36f0)
+    begin_vstack!(ui; width=24f0, gap=0f0)
+    for (delta, icon) in ((1, ICON_CHEVRON_UP), (-1, ICON_CHEVRON_DOWN))
+        if ui_button!(ui, widget_id("$key:$delta"), ""; icon, variant=VARIANT_SECONDARY,
+                      min_w=24f0, fixed_w=24f0, height=18f0)
+            value = tryparse(Float64, text_buffer_string(buffer))
+            if !isnothing(value) && isfinite(value)
+                buffer = TextBuffer(string(value + delta))
+            end
+        end
+    end
+    end_container!(ui)
+    return buffer
+end
+
 function controls!(ui, v)
-    begin_panel!(ui, "Van der Pol"; width=265f0, gap=9f0)
-    ui_label!(ui, "x' = y")
-    ui_label!(ui, "y' = λ(1 - x²)y - x")
-    v.λ = ui_slider!(ui, widget_id("lambda"), "λ", v.λ, 0f0, 5f0; width=220f0)
-    begin_hstack!(ui; height=38f0)
+    begin_panel!(ui, "Van der Pol"; width=344f0, gap=4f0, padding=Edges(10f0))
+    begin_scroll!(ui, widget_id("controls"); gap=5f0, padding=Edges(4f0))
+    ui_label!(ui, "x' = y      y' = λ(1 - x²)y - x")
+    lo, hi = v.λbounds
+    v.λ = ui_slider!(ui, widget_id("lambda"), "λ", v.λ, lo, hi; width=260f0)
+    for (i,name) in ((1,"λ"), (3,"x"), (5,"y"))
+        ui_label!(ui, "$name min                         $name max"; size_px=14f0)
+        begin_hstack!(ui; height=36f0, gap=4f0)
+        for j in i:i+1
+            v.inputs[j] = stepper!(ui, "limit$j", v.inputs[j])
+        end
+        end_container!(ui)
+    end
+    span = parse_limits(text_buffer_string(v.inputs[1]), text_buffer_string(v.inputs[2]))
+    if isnothing(span) || !(0 < Float32(span[2]) - Float32(span[1]) < Inf)
+        ui_label!(ui, "Use finite, increasing λ limits."; color=COLORS[3])
+    else
+        v.λbounds = Float32.(span)
+        v.λ = clamp(v.λ, v.λbounds...)
+    end
+    limits = parsebounds(map(text_buffer_string, v.inputs[3:6]))
+    if isnothing(limits)
+        ui_label!(ui, "Use finite, increasing limits."; color=COLORS[3])
+    else
+        v.bounds = limits
+    end
+    v.density = round(Int, ui_slider!(ui, widget_id("density"), "Grid density",
+        Float32(v.density), Float32(first(DENSITIES)), Float32(last(DENSITIES));
+        width=260f0, is_int=true))
+    v.equal = ui_toggle!(ui, widget_id("units"), "Equal units", v.equal)
+    v.trajectory = ui_toggle!(ui, widget_id("orbit"), "Trajectory", v.trajectory)
+    v.field = ui_toggle!(ui, widget_id("field"), "Direction field", v.field)
+    v.nullclines = ui_toggle!(ui, widget_id("zeros"), "Nullclines", v.nullclines)
+    begin_hstack!(ui; height=21f0)
+    ui_label!(ui, "x' = 0"; color=COLORS[2])
+    ui_label!(ui, "y' = 0"; color=COLORS[3])
+    ui_label!(ui, "Fixed point"; color=FIXED_COLOR)
+    end_container!(ui)
+    v.mode = ui_radio_group!(ui, widget_id("mode"), MODES, v.mode)
+    if v.mode == 1 && length(v.seeds) > 1
+        v.seeds = [last(v.seeds)]
+    end
+    if ui_button!(ui, widget_id("clear"), "Clear orbits"; height=32f0, variant=VARIANT_SECONDARY)
+        empty!(v.seeds)
+    end
+    start = isempty(v.seeds) ? "—" : string(round.(last(v.seeds); sigdigits=4))
+    ui_label!(ui, "Start: $start")
+    begin_hstack!(ui; height=36f0, gap=4f0)
     ui_label!(ui, "Final time")
-    ui_text_input!(ui, widget_id("final_time"), v.time_input; width=102f0)
+    v.time_input = stepper!(ui, "final_time", v.time_input)
     end_container!(ui)
     requested_time = parse_final_time(text_buffer_string(v.time_input))
     if isnothing(requested_time)
@@ -34,32 +99,10 @@ function controls!(ui, v)
     else
         v.final_time = requested_time
     end
-    for (i,name) in ((1,"x"), (3,"y"))
-        ui_label!(ui, "$name limits   /   min, max")
-        begin_hstack!(ui; height=38f0)
-        for j in i:i+1
-            ui_text_input!(ui, widget_id("limit$j"), v.limits[j]; width=102f0)
-        end
-        end_container!(ui)
-    end
-    limits = parsebounds(map(text_buffer_string, v.limits))
-    if isnothing(limits)
-        ui_label!(ui, "Finite min < max required"; color=COLORS[3])
-        ui_label!(ui, "Span must be finite."; color=COLORS[3])
-    else
-        v.bounds = limits
-    end
-    v.equal = ui_toggle!(ui, widget_id("units"), "Equal units", v.equal)
-    v.trajectory = ui_toggle!(ui, widget_id("orbit"), "Trajectory", v.trajectory)
-    v.field = ui_toggle!(ui, widget_id("field"), "Direction field", v.field)
-    v.nullclines = ui_toggle!(ui, widget_id("zeros"), "Nullclines", v.nullclines)
-    ui_label!(ui, "x' = 0"; color=COLORS[2])
-    ui_label!(ui, "y' = 0"; color=COLORS[3])
-    ui_label!(ui, "Start: $(round.(v.seed; sigdigits=4))")
     if v.failed && v.trajectory
         ui_label!(ui, "Trajectory unavailable."; color=COLORS[3])
-        ui_label!(ui, "Try another point or λ."; color=COLORS[3])
     end
+    end_scroll!(ui)
     end_container!(ui)
 end
 
@@ -108,13 +151,14 @@ function portrait!(list, v, box, input, interactive, atlas)
         x = a + (input.mouse_x-box.x)/box.w * (b-a)
         y = d - (input.mouse_y-box.y)/box.h * (d-c)
         if validseed((x,y)) && a <= x <= b && c <= y <= d
-            v.seed = (x,y)
+            v.mode == 1 && empty!(v.seeds)
+            push!(v.seeds, (x,y))
         end
     end
-    p = Portrait(; λ=v.λ, final_time=v.final_time, bounds=v.bounds, seed=v.seed, trajectory=v.trajectory,
+    p = Portrait(; λ=v.λ, final_time=v.final_time, bounds=v.bounds, density=v.density, trajectory=v.trajectory,
                  field=v.field, nullclines=v.nullclines, equal=v.equal)
-    layers = layers!(v.cache, p)
-    v.failed = trajectory_failed(p, layers)
+    layers = layers!(v.cache, p, v.seeds)
+    v.failed = trajectory_failed(p, layers, length(v.seeds))
     draw!(list, box, Fill(rgba(16,30,48)))
     ink = rgba(180,198,218)
     grid = Stroke(rgba(44,64,85), 1f0)
@@ -138,8 +182,17 @@ function portrait!(list, v, box, input, interactive, atlas)
             draw!(list, Line(px(x),py(y),px(u),py(w)), Stroke(color,width))
         end
     end
-    if v.trajectory && a <= v.seed[1] <= b && c <= v.seed[2] <= d
-        draw!(list, Circle(px(v.seed[1]),py(v.seed[2]),5f0), Fill(rgba(255,255,255)))
+    if v.trajectory
+        for (x,y) in v.seeds
+            a <= x <= b && c <= y <= d || continue
+            draw!(list, Circle(px(x), py(y), 5f0), Fill(rgba(255,255,255)))
+        end
+    end
+    for (x,y) in fixedpoints(p)
+        a <= x <= b && c <= y <= d || continue
+        dot = Circle(px(x), py(y), 6f0)
+        draw!(list, dot, Fill(FIXED_COLOR))
+        draw!(list, dot, Stroke(rgba(255,255,255), 1.5f0))
     end
 end
 
