@@ -12,8 +12,11 @@ const Point = NTuple{2,Float64}
 const Path = Vector{Point}
 const Bounds = NTuple{4,Float64}
 
+include("systems.jl")
+
 Base.@kwdef struct Portrait
     λ::Float64 = 1.0
+    system::PlanarSystem = with_parameters(DEFAULT_SYSTEM, (λ,))
     bounds::Bounds = (-3., 3., -4., 4.)
     final_time::Float64 = 24.0
     seed::Point = (2., 0.)
@@ -27,7 +30,7 @@ end
 const BOUNDS_MESSAGE = "Use finite, increasing limits with finite spans."
 const TIME_MESSAGE = "Final time must be finite and positive."
 const SEED_MESSAGE = "Choose a finite initial point."
-const SOLVE_MESSAGE = "Trajectory unavailable for at least one starting point. Try changing λ or final time."
+const SOLVE_MESSAGE = "Trajectory unavailable for at least one starting point. Try changing parameters or final time."
 
 function valid_limits(lo, hi)
     lo isa Real && hi isa Real || return false
@@ -72,7 +75,7 @@ const CHECK_INTERVAL = 128
 
 # Check elapsed time inside the RHS so rejected steps also consume the budget.
 mutable struct SolveBudget
-    λ::Float64
+    system::Union{Float64,PlanarSystem}
     calls::Int
     start::UInt64
 end
@@ -85,16 +88,15 @@ function oscillator!(du, u, budget, t)
     elseif budget.calls % CHECK_INTERVAL == 0
         time_ns() - budget.start > SOLVE_TIME_NS && throw(IntegrationFailure())
     end
-    du[1], du[2] = velocity(u[1], u[2], budget.λ)
+    du[1], du[2] = velocity(u[1], u[2], budget.system)
     all(isfinite, du) || throw(IntegrationFailure())
     return nothing
 end
 
-# x′ = 0 implies y = 0, leaving y′ = -x for every λ.
-fixedpoints(::Portrait) = ((0.0, 0.0),)
+include("equilibria.jl")
 
 function integrate(p, seed)
-    budget = SolveBudget(p.λ, 0, 0)
+    budget = SolveBudget(p.system, 0, 0)
     problem = ODEProblem(oscillator!, collect(seed), (0., p.final_time), budget)
     # Scale absolute tolerance down for very small orbits.
     magnitude = maximum(abs, seed)
@@ -114,7 +116,7 @@ function integrate(p, seed)
     return Path[Point[Tuple(u) for u in sol.u]]
 end
 
-# A failed solve is cached like any other result until the seed, λ or final time changes.
+# A failed solve is cached like any other result until the seed, equations, parameters or final time changes.
 trajectory_failed(p, layers, count=1) = p.trajectory && length(layers.orbit) < count
 
 function arrows(p)
@@ -123,7 +125,7 @@ function arrows(p)
     h = min(b-a, d-c) / (3n)
     paths = Path[]
     for x in range(a,b; length=n+1)[2:end-1], y in range(c,d; length=n+1)[2:end-1]
-        u, v = velocity(x, y, p.λ)
+        u, v = velocity(x, y, p.system)
         speed = hypot(u, v)
         isfinite(speed) && speed > 0 || continue
         dx, dy = h * (u / speed), h * (v / speed)
@@ -137,7 +139,7 @@ end
 function zerosets(p)
     a, b, c, d = p.bounds
     xs, ys = range(a,b; length=202), range(c,d; length=202)
-    grid = [velocity(x,y,p.λ) for x in xs, y in ys]
+    grid = [velocity(x,y,p.system) for x in xs, y in ys]
     return ntuple(2) do i
         values = getindex.(grid, i)
         scale = maximum(abs, values)
@@ -155,15 +157,20 @@ mutable struct Slot{K,V}
     value::V
 end
 
+const ModelKey = Tuple{NTuple{2,String},Vector{Float64}}
+modelkey(p) = (p.system.rhs, copy(p.system.values))
+
 struct Cache
-    orbit::Slot{Tuple{Float64,Float64,Path},Vector{Path}}
+    orbit::Slot{Tuple{ModelKey,Float64,Path},Vector{Path}}
     solutions::Dict{Point,Vector{Path}}
-    field::Slot{Tuple{Float64,Bounds,Int},Vector{Path}}
-    curves::Slot{Tuple{Float64,Bounds},NTuple{2,Vector{Path}}}
-    Cache() = new(Slot{Tuple{Float64,Float64,Path},Vector{Path}}(nothing, Path[]),
+    field::Slot{Tuple{ModelKey,Bounds,Int},Vector{Path}}
+    curves::Slot{Tuple{ModelKey,Bounds},NTuple{2,Vector{Path}}}
+    roots::Slot{Tuple{ModelKey,Bounds},Path}
+    Cache() = new(Slot{Tuple{ModelKey,Float64,Path},Vector{Path}}(nothing, Path[]),
                   Dict{Point,Vector{Path}}(),
-                  Slot{Tuple{Float64,Bounds,Int},Vector{Path}}(nothing, Path[]),
-                  Slot{Tuple{Float64,Bounds},NTuple{2,Vector{Path}}}(nothing, (Path[],Path[])))
+                  Slot{Tuple{ModelKey,Bounds,Int},Vector{Path}}(nothing, Path[]),
+                  Slot{Tuple{ModelKey,Bounds},NTuple{2,Vector{Path}}}(nothing, (Path[],Path[])),
+                  Slot{Tuple{ModelKey,Bounds},Path}(nothing, Point[]))
 end
 
 function cached!(slot, key, compute, p)
@@ -178,7 +185,7 @@ end
 function orbits!(cache, p, seeds)
     slot = cache.orbit
     old = slot.key
-    if isnothing(old) || old[1] != p.λ || old[2] != p.final_time
+    if isnothing(old) || old[1] != modelkey(p) || old[2] != p.final_time
         empty!(cache.solutions)
     elseif old[3] == seeds
         return slot.value
@@ -193,7 +200,7 @@ function orbits!(cache, p, seeds)
         end
         append!(paths, solution)
     end
-    slot.key = (p.λ, p.final_time, copy(seeds))
+    slot.key = (modelkey(p), p.final_time, copy(seeds))
     slot.value = paths
     return paths
 end
@@ -204,8 +211,8 @@ function layers!(cache, p, seeds::Path=Point[p.seed])
     valid_final_time(p.final_time) || throw(ArgumentError(TIME_MESSAGE))
     p.density in DENSITIES || throw(ArgumentError("Invalid grid density"))
     validseed(p.seed) && all(validseed, seeds) || throw(ArgumentError(SEED_MESSAGE))
-    isfinite(p.λ) || throw(ArgumentError("Parameter must be finite"))
-    key = (p.λ, p.bounds)
+    all(isfinite, p.system.values) || throw(ArgumentError("Parameter must be finite"))
+    key = (modelkey(p), p.bounds)
     field = p.field ? cached!(cache.field, (key..., p.density), arrows, p) : Path[]
     dx, dy = p.nullclines ? cached!(cache.curves, key, zerosets, p) : (Path[],Path[])
     orbit = p.trajectory ? orbits!(cache, p, seeds) : Path[]

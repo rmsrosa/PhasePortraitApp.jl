@@ -1,13 +1,39 @@
 <main id="studio">
   <small>PHASE PORTRAIT</small>
-  <h1>Van der Pol oscillator</h1>
+  <h1>{{title_text}}</h1>
   <section>
     <aside>
-      <div>x′ = y<br>y′ = λ(1 − x²)y − x</div>
-      <h3><output>{{Number(damping.toPrecision(5))}}</output><label for="lambda">Parameter λ</label></h3>
-      <input id="lambda" type="range" :min="slider_limits[0]" :max="slider_limits[1]" step="any" v-model.number="damping">
+      <select id="examples" aria-label="Examples" v-on:change="e => { command = ['example', e.target.value]; e.target.value = '' }">
+        <option value="" disabled selected>Load example…</option>
+        <option v-for="(name,i) in examples" :value="i+1">{{name}}</option>
+      </select>
+      <div id="editor">
+        <label v-for="(axis,i) in ['x','y']">{{axis}}′ =
+          <input type="text" :id="'rhs'+axis" maxlength="256" v-model="equations[i]"
+                 v-on:change="command = ['apply', ...equations]"
+                 v-on:keydown.enter="command = ['apply', ...equations]" spellcheck="false">
+        </label>
+        <button class="clear" v-on:click="command = ['apply', ...equations]">Apply equations</button>
+      </div>
+      <div style="color:#ac3923">{{edit_error}}</div>
+      <div style="color:#ac3923">{{range_error}}</div>
+      <div id="params">
+        <div class="parameter" v-for="(name,i) in names_list" :key="name" :data-name="name">
+          <h3><output>{{Number(amounts[i]?.toPrecision(5))}}</output>Parameter {{name}}</h3>
+          <input :id="name==='λ'?'lambda':'param'+i" :aria-label="name" type="range" :min="lows[i]" :max="highs[i]" step="any" :value="amounts[i]">
+          <div class="pairs">
+            <div v-for="(side,j) in ['minimum','maximum']">{{name}} {{side.slice(0,3)}}
+              <div class="number-box">
+                <input type="number" step="any" :aria-label="name+' '+side" :value="j ? highs[i] : lows[i]">
+                <div class="steppers">
+                  <button v-for="d in [1,-1]" :data-delta="d" :aria-label="(d>0?'Increase ':'Decrease ')+name+' '+side">{{d>0?'▲':'▼'}}</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
       <div class="pairs">
-        <div>λ min<!--lmin--></div><div>λ max<!--lmax--></div>
         <div>x min<!--xmin--></div><div>x max<!--xmax--></div>
         <div>y min<!--ymin--></div><div>y max<!--ymax--></div>
       </div>

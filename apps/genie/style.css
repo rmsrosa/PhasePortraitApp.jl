@@ -28,3 +28,8 @@ body { margin:0; background:#f2f6f9; color:#192e46; font:16px system-ui,sans-ser
 #studio .clear { padding:8px; width:100%; font-weight:600 }
 #studio .time { display:grid; grid-template-columns:1fr 1fr; align-items:center }
 #studio .coordinates { font-variant-numeric:tabular-nums; line-height:1.6; white-space:pre }
+#studio select,#editor input { color:inherit; background:white; padding:7px; border:1px solid #cdd8e0; border-radius:6px; width:100%; box-sizing:border-box }
+#studio #editor label { display:grid; grid-template-columns:32px 1fr; align-items:center; margin:6px 0 }
+#studio #editor input { cursor:text; font:14px monospace }
+#params { margin-bottom:10px; overflow-wrap:anywhere }
+@media(min-width:741px) { #studio aside { max-height:80vh; overflow:auto } }

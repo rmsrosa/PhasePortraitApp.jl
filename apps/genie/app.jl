@@ -28,7 +28,7 @@ end
 
 function figure_for(s, p, seeds, cache)
     markers = p.trajectory ? seeds : Point[]
-    equilibria = fixedpoints(p)
+    equilibria = fixedpoints(p, cache)
     a,b,c,d = p.bounds
     data = Any[trace(s.field, "#89a7b6", 1.1), trace(s.dx, "#099384", 2; dash="dash"),
                trace(s.dy, "#dc762b", 2; dash="dash")]
@@ -54,7 +54,19 @@ end
 
 @app Explorer begin
     @private memo = Cache()
-    @in damping = 1.0
+    @private system = PlanarSystem(first(EXAMPLES).rhs)
+    @private settings = copy(first(EXAMPLES).params)
+    @in command = String[]
+    @out examples = [e.name for e in EXAMPLES]
+    @out title_text = first(EXAMPLES).name
+    @out equations = collect(first(EXAMPLES).rhs)
+    @out names_list = ["λ"]
+    @out amounts = [1.0]
+    @out lows = [0.0]
+    @out highs = [5.0]
+    @out edit_error = ""
+    @out range_error = ""
+    @private revision = 0
     @private accepted = Portrait().bounds
     @private duration = Portrait().final_time
     @in time_input = string(Portrait().final_time)
@@ -65,9 +77,6 @@ end
     @in starts = [2.,0.]
     @in multiple = false
     @in density = Portrait().density
-    @in lmin = "0"
-    @in lmax = "5"
-    @out slider_limits = [0.,5.]
     @in trajectory = true
     @in field = true
     @in nullclines = true
@@ -75,22 +84,61 @@ end
     @out message = ""
     @out figure = Dict{String,Any}("data"=>Any[], "layout"=>Dict())
 
-    @onchange isready, damping, time_input, xmin, xmax, ymin, ymax, starts, density, lmin, lmax, trajectory, field, nullclines, equal begin
+    @onchange command begin
+        isempty(command) && return
+        action = command[1]
+        if action == "example" && length(command) == 2
+            i = tryparse(Int, command[2])
+            i in eachindex(EXAMPLES) || return
+            example = EXAMPLES[i]
+            system = PlanarSystem(example.rhs)
+            settings = copy(example.params)
+            equations = collect(example.rhs)
+            title_text = example.name
+        elseif action == "apply" && length(command) == 3
+            try
+                system = PlanarSystem((command[2], command[3]))
+            catch err
+                err isa ArgumentError || rethrow()
+                edit_error = err.msg
+                return
+            end
+            settings = parameter_settings(system, settings)
+            title_text = "Custom system"
+        elseif action == "parameter" && length(command) == 5
+            i = findfirst(==(command[2]), system.names)
+            isnothing(i) && return
+            span = parse_limits(command[4], command[5])
+            value = tryparse(Float64, command[3])
+            if isnothing(span) || isnothing(value) || !isfinite(value)
+                range_error = "Use finite, increasing parameter limits."
+                return
+            end
+            updated = copy(settings)
+            updated[i] = Parameter(command[2], clamp(value, span...), span...)
+            settings = updated
+        else
+            return
+        end
+        if action != "parameter"
+            edit_error = ""
+        end
+        range_error = ""
+        names_list = system.names
+        amounts = [p.value for p in settings]
+        lows = [p.lo for p in settings]
+        highs = [p.hi for p in settings]
+        revision += 1
+    end
+
+    @onchange isready, revision, time_input, xmin, xmax, ymin, ymax, starts, density, trajectory, field, nullclines, equal begin
         isready || return
         if !iseven(length(starts)) || !all(isfinite, starts)
             message = PhasePortraitApp.SEED_MESSAGE
             return
         end
         seeds = Point[(starts[i], starts[i+1]) for i in 1:2:length(starts)]
-        density in DENSITIES && isfinite(damping) || return
-        span = parse_limits(lmin, lmax)
-        if !isnothing(span) && Tuple(slider_limits) != span
-            slider_limits = collect(span)
-        end
-        effective = clamp(damping, slider_limits...)
-        if damping != effective
-            damping = effective
-        end
+        density in DENSITIES || return
         limits = parsebounds((xmin, xmax, ymin, ymax))
         if !isnothing(limits)
             accepted = limits
@@ -99,13 +147,11 @@ end
         if !isnothing(requested_time)
             duration = requested_time
         end
-        state = Portrait(; λ=effective, final_time=duration, bounds=accepted, density,
+        state = Portrait(; system=with_parameters(system, amounts), final_time=duration, bounds=accepted, density,
                          trajectory, field, nullclines, equal)
         paths = layers!(memo, state, seeds)
         message = if isnothing(limits)
             PhasePortraitApp.BOUNDS_MESSAGE
-        elseif isnothing(span)
-            "Use finite, increasing λ limits with a finite span."
         elseif isnothing(requested_time)
             PhasePortraitApp.TIME_MESSAGE
         elseif trajectory_failed(state, paths, length(seeds))
@@ -119,6 +165,20 @@ end
 
 # Plotly's point-click event snaps to traces. Map the plot background instead.
 @mounted Explorer raw"""
+const params = document.querySelector('#params')
+const update = row => {
+  this.command = ['parameter', row.dataset.name, ...Array.from(row.querySelectorAll('input'), el => el.value)]
+}
+params.addEventListener('input', e => {
+  if (e.target.type === 'range') update(e.target.closest('.parameter'))
+})
+params.addEventListener('change', e => update(e.target.closest('.parameter')))
+params.addEventListener('click', e => {
+  if (e.target.tagName !== 'BUTTON') return
+  const input = e.target.closest('.number-box').querySelector('input')
+  input.value = Number(input.value) + Number(e.target.dataset.delta)
+  update(e.target.closest('.parameter'))
+})
 const chart = document.querySelector('#chart')
 const cursor = document.querySelector('#cursor')
 function coordinates(e) {
@@ -159,7 +219,7 @@ function ui()
     chart = plotly(:figure; frames=nothing, config=Symbol("{displayModeBar:false,responsive:true}"),
                    style="height:100%;width:100%")
     html = replace(read(joinpath(@__DIR__, "view.html"), String), "<!--chart-->"=>chart)
-    for (key, name) in (("l", "λ"), ("x", "x"), ("y", "y"))
+    for (key, name) in (("x", "x"), ("y", "y"))
         for (side, label) in (("min", "minimum"), ("max", "maximum"))
             html = replace(html, "<!--$key$side-->" => number_box(key * side, "$name $label"))
         end
@@ -168,7 +228,7 @@ function ui()
 end
 
 const page_layout = DEFAULT_LAYOUT(;
-    title="Phase portrait · Van der Pol", include_themes=false, footer="",
+    title="Phase portrait explorer", include_themes=false, footer="",
     meta=Dict("viewport"=>"width=device-width, initial-scale=1"),
     head_content=["<link rel='icon' href='data:,'><style>" *
                  read(joinpath(@__DIR__, "style.css"), String) * "</style>"])

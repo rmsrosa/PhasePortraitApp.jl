@@ -9,11 +9,16 @@ const ORBIT_COLORS = (rgba(159,164,255), rgba(189,222,96), rgba(215,147,255),
 
 Base.@kwdef mutable struct Viewer
     cache::Cache = Cache()
-    λ::Float32 = 1f0
+    system::PlanarSystem = PlanarSystem(first(EXAMPLES).rhs)
+    settings::Vector{Parameter} = copy(first(EXAMPLES).params)
+    ranges::Vector{TextBuffer} = range_buffers(settings)
+    equations::NTuple{2,TextBuffer} = equation_buffers(system)
+    selection::Int32 = 2
+    editing::Int = 0
+    edit_error::String = ""
     final_time::Float64 = Portrait().final_time
     time_input::TextBuffer = TextBuffer(string(final_time))
-    inputs::Vector{TextBuffer} = TextBuffer.(["0", "5", "-3", "3", "-4", "4"])
-    λbounds::NTuple{2,Float32} = (0f0, 5f0)
+    inputs::Vector{TextBuffer} = TextBuffer.(["-3", "3", "-4", "4"])
     density::Int = Portrait().density
     mode::Int32 = 1
     bounds::NTuple{4,Float64} = Portrait().bounds
@@ -44,29 +49,90 @@ function stepper!(ui, key, buffer)
     return buffer
 end
 
-function controls!(ui, v)
-    begin_panel!(ui, "Van der Pol"; width=344f0, gap=4f0, padding=Edges(10f0))
-    begin_scroll!(ui, widget_id("controls"); gap=5f0, padding=Edges(4f0))
-    ui_label!(ui, "x' = y")
-    ui_label!(ui, "y' = λ(1 - x²)y - x")
-    lo, hi = v.λbounds
-    v.λ = ui_slider!(ui, widget_id("lambda"), "λ", v.λ, lo, hi; width=260f0)
-    for (i,name) in ((1,"λ"), (3,"x"), (5,"y"))
-        ui_label!(ui, "$name min                         $name max"; size_px=14f0)
-        begin_hstack!(ui; height=36f0, gap=4f0)
-        for j in i:i+1
-            v.inputs[j] = stepper!(ui, "limit$j", v.inputs[j])
-        end
+const OPTIONS = ["Custom system", [e.name for e in EXAMPLES]...]
+const RHS_IDS = (widget_id("rhsx"), widget_id("rhsy"))
+
+equation_buffers(system) = map(s -> TextBuffer(s; capacity=1024), system.rhs)
+range_buffers(settings) = TextBuffer[TextBuffer(string(x)) for p in settings for x in (p.lo, p.hi)]
+
+function load_example!(v, example)
+    v.system = PlanarSystem(example.rhs)
+    v.settings = copy(example.params)
+    v.ranges = range_buffers(v.settings)
+    v.equations = equation_buffers(v.system)
+    v.edit_error = ""
+    v.editing = 0
+end
+
+function apply_equations!(v)
+    rhs = map(text_buffer_string, v.equations)
+    if rhs == v.system.rhs
+        v.edit_error = ""
+        return
+    end
+    try
+        v.system = PlanarSystem(rhs)
+    catch err
+        err isa ArgumentError || rethrow()
+        v.edit_error = err.msg
+        return
+    end
+    v.selection = 1
+    v.settings = parameter_settings(v.system, v.settings)
+    v.ranges = range_buffers(v.settings)
+    v.edit_error = ""
+end
+
+function editor!(ui, v)
+    selected = ui_dropdown!(ui, widget_id("examples"), v.selection, OPTIONS; width=272f0)
+    if selected != v.selection
+        v.selection = selected
+        selected > 1 && load_example!(v, EXAMPLES[selected-1])
+    end
+    for (i, axis) in enumerate(("x", "y"))
+        begin_hstack!(ui; height=32f0, gap=4f0)
+        ui_label!(ui, "$axis' =")
+        ui_text_input!(ui, RHS_IDS[i], v.equations[i]; width=234f0, height=32f0)
         end_container!(ui)
     end
-    span = parse_limits(text_buffer_string(v.inputs[1]), text_buffer_string(v.inputs[2]))
-    if isnothing(span) || !(0 < Float32(span[2]) - Float32(span[1]) < Inf)
-        ui_label!(ui, "Use finite, increasing λ limits."; color=COLORS[3])
-    else
-        v.λbounds = Float32.(span)
-        v.λ = clamp(v.λ, v.λbounds...)
+    apply = ui_button!(ui, widget_id("apply"), "Apply equations"; height=30f0)
+    focused = something(findfirst(==(ui.focus.focused_id), RHS_IDS), 0)
+    if apply || (v.editing != 0 && v.editing != focused) ||
+       (focused != 0 && ui.input.last_key in (Strata.KEY_RETURN, Strata.KEY_TAB))
+        apply_equations!(v)
     end
-    limits = parsebounds(map(text_buffer_string, v.inputs[3:6]))
+    v.editing = focused
+    isempty(v.edit_error) || ui_label!(ui, v.edit_error; color=COLORS[3])
+end
+
+function limits_row!(ui, inputs, i, name, key)
+    ui_label!(ui, "$name min                         $name max"; size_px=14f0)
+    begin_hstack!(ui; height=36f0, gap=4f0)
+    for j in i:i+1
+        inputs[j] = stepper!(ui, "$key$j", inputs[j])
+    end
+    end_container!(ui)
+end
+
+function controls!(ui, v)
+    begin_panel!(ui, "Planar system"; width=344f0, gap=4f0, padding=Edges(10f0))
+    begin_scroll!(ui, widget_id("controls"); gap=5f0, padding=Edges(4f0))
+    editor!(ui, v)
+    for (i, p) in enumerate(v.settings)
+        value = ui_slider!(ui, widget_id("parameter$i"), p.name, Float32(p.value),
+                           Float32(p.lo), Float32(p.hi); width=260f0)
+        limits_row!(ui, v.ranges, 2i-1, p.name, "parameter_limit")
+        span = parse_limits(text_buffer_string(v.ranges[2i-1]), text_buffer_string(v.ranges[2i]))
+        if isnothing(span) || !(0 < Float32(span[2]) - Float32(span[1]) < Inf)
+            ui_label!(ui, "Use finite, increasing limits."; color=COLORS[3])
+            span = (p.lo, p.hi)
+        end
+        current = value == Float32(p.value) ? p.value : Float64(value)
+        v.settings[i] = Parameter(p.name, clamp(current, span...), span...)
+    end
+    limits_row!(ui, v.inputs, 1, "x", "limit")
+    limits_row!(ui, v.inputs, 3, "y", "limit")
+    limits = parsebounds(map(text_buffer_string, v.inputs))
     if isnothing(limits)
         ui_label!(ui, "Use finite, increasing limits."; color=COLORS[3])
     else
@@ -211,8 +277,9 @@ function portrait!(list, v, box, input, interactive, atlas)
             push!(v.seeds, point)
         end
     end
-    p = Portrait(; λ=v.λ, final_time=v.final_time, bounds=v.bounds, density=v.density, trajectory=v.trajectory,
-                 field=v.field, nullclines=v.nullclines, equal=v.equal)
+    system = with_parameters(v.system, [param.value for param in v.settings])
+    p = Portrait(; system, final_time=v.final_time, bounds=v.bounds, density=v.density,
+                 trajectory=v.trajectory, field=v.field, nullclines=v.nullclines, equal=v.equal)
     layers = layers!(v.cache, p, v.seeds)
     v.failed = trajectory_failed(p, layers, length(v.seeds))
     draw!(list, box, Fill(rgba(16,30,48)))
@@ -252,7 +319,7 @@ function portrait!(list, v, box, input, interactive, atlas)
             draw!(list, dot, Stroke(rgba(255,255,255), 1.5f0))
         end
     end
-    for (x,y) in fixedpoints(p)
+    for (x,y) in fixedpoints(p, v.cache)
         a <= x <= b && c <= y <= d || continue
         dot = Circle(px(x), py(y), 6f0)
         draw!(list, dot, Fill(FIXED_COLOR))
