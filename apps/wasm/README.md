@@ -17,8 +17,28 @@ python -m http.server --directory dist
 ```
 
 Open the static site at http://localhost:8000/ in a WasmGC browser. The
-HTTP server only delivers files. A future GitHub Pages workflow should
-upload just the contents of `dist/`. There is no deployment step here.
+HTTP server only delivers files. After loading, the viewer can run offline
+in the same tab. Reloading the page requires the assets again.
+
+## GitHub Pages
+
+The experimental site targets <https://rmsrosa.github.io/PhasePortraitApp.jl/>.
+The [Pages workflow](../../.github/workflows/pages.yml) builds the viewer
+and runs the numerical and Chromium tests on pull requests that affect it.
+Pull requests cannot deploy. Merging changes does not publish them.
+
+1. Once per repository, open [Settings → Pages](https://github.com/rmsrosa/PhasePortraitApp.jl/settings/pages)
+   and choose **GitHub Actions** as the source under **Build and deployment**.
+2. After review and merge, open [Actions → Publish WASM prototype](https://github.com/rmsrosa/PhasePortraitApp.jl/actions/workflows/pages.yml).
+   Choose **Run workflow** on `main`.
+3. Follow the deployment link in the workflow summary. Check that the
+   experimental label appears and click in the plot to draw an orbit.
+
+The manual run builds and tests the selected revision of `main` again.
+Only the deployment job has Pages write permission. It publishes the tested
+contents of `apps/wasm/dist/` with relative asset URLs. If compilation or
+tests fail, the previous site stays online. To publish a fix, merge it and
+run the workflow again.
 
 ## Diagnostics
 
@@ -32,8 +52,9 @@ julia +1.12.7 -O0 --project=. probes.jl
 python check_probes.py
 ```
 
-The smoke test loads the site below a URL prefix, shuts down HTTP, takes
-the browser offline, exercises the canvas and collects trajectory samples.
+The smoke test serves only the built files under `/PhasePortraitApp.jl/`.
+It checks for requests outside that prefix and WebSockets, shuts down HTTP,
+takes the browser offline, exercises the canvas and collects trajectory samples.
 The native process only runs after the browser exits. The independent
 probes are exploratory. Unsupported entries leave diagnostics in
 `probes/*.log`. Pass names such as `adaptive original` to compile a subset.
@@ -143,8 +164,8 @@ and introducing a concrete per-system budget. That would avoid keeping the
 solve configuration synchronized in two files. Agree on these engine changes
 before implementing them. A full editor still needs
 text input, focus and keyboard handling, and a glyph policy for user-defined
-parameter names. Broader browser testing and a measured choice of CPU or
-WebGL2 presentation should precede Pages deployment.
+parameter names. The experimental Pages build uses CPU rendering.
+Broader browser testing and a CPU versus WebGL2 comparison remain open.
 
 ## Original prototype measurements
 
