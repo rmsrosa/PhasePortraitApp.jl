@@ -4,7 +4,7 @@ include("../orbits.jl")
 
 const ORBIT_COLORS = ("#3f48be", "#50751b", "#883db6", "#0875a8", "#87532f")
 
-function trace(paths, color, width)
+function trace(paths, color, width; dash="solid")
     x, y = Union{Nothing,Float64}[], Union{Nothing,Float64}[]
     for path in paths
         for (a,b) in path
@@ -14,7 +14,7 @@ function trace(paths, color, width)
         push!(x, nothing)
         push!(y, nothing)
     end
-    return (; x, y, type="scatter", mode="lines", line=(; color, width))
+    return (; x, y, type="scatter", mode="lines", line=(; color, width, dash))
 end
 
 function direction_trace(path, bounds, color)
@@ -30,8 +30,8 @@ function figure_for(s, p, seeds, cache)
     markers = p.trajectory ? seeds : Point[]
     equilibria = fixedpoints(p)
     a,b,c,d = p.bounds
-    data = Any[trace(s.field, "#89a7b6", 1.1), trace(s.dx, "#099384", 2),
-               trace(s.dy, "#dc762b", 2)]
+    data = Any[trace(s.field, "#89a7b6", 1.1), trace(s.dx, "#099384", 2; dash="dash"),
+               trace(s.dy, "#dc762b", 2; dash="dash")]
     directions = Any[]
     for (path, color) in visible_orbits(cache, markers, ORBIT_COLORS)
         push!(data, (; trace((path,), color, 2.6)..., name="Orbit"))

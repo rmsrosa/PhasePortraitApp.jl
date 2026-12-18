@@ -159,12 +159,31 @@ function cursor_point(box, bounds, input)
     return validseed(point) ? point : nothing
 end
 
-function draw_path!(list, path, bounds, px, py, color, width)
+function draw_path!(list, path, bounds, px, py, color, width; dashed=false)
+    # Carry the dash start across contour vertices in screen pixels.
+    dash_start = 0f0
+    dash_length, gap = 8f0, 6f0
+    stroke = Stroke(color, width)
     for i in 2:length(path)
         segment = clip_segment(path[i-1]..., path[i]..., bounds)
         isnothing(segment) && continue
         x, y, u, w = segment
-        draw!(list, Line(px(x), py(y), px(u), py(w)), Stroke(color, width))
+        x0, y0, x1, y1 = px(x), py(y), px(u), py(w)
+        if !dashed
+            draw!(list, Line(x0, y0, x1, y1), stroke)
+            continue
+        end
+        dx, dy = x1 - x0, y1 - y0
+        distance = hypot(dx, dy)
+        isfinite(distance) && distance > 0 || continue
+        while dash_start < distance
+            t0 = max(0f0, dash_start) / distance
+            t1 = min(distance, dash_start + dash_length) / distance
+            draw!(list, Line(x0 + t0*dx, y0 + t0*dy, x0 + t1*dx, y0 + t1*dy), stroke)
+            dash_start + dash_length > distance && break
+            dash_start += dash_length + gap
+        end
+        dash_start -= distance
     end
 end
 
@@ -211,9 +230,12 @@ function portrait!(list, v, box, input, interactive, atlas)
     label(px(b)+18,py(c)-5,"x")
     label(px(a)-4,py(d)-19,"y")
     set_clip!(list, box.x,box.y,box.w,box.h)
-    for (paths,color,width) in zip((layers.field, layers.dx, layers.dy), COLORS, (1f0,2f0,2f0))
+    for path in layers.field
+        draw_path!(list, path, v.bounds, px, py, COLORS[1], 1f0)
+    end
+    for (paths, color) in ((layers.dx, COLORS[2]), (layers.dy, COLORS[3]))
         for path in paths
-            draw_path!(list, path, v.bounds, px, py, color, width)
+            draw_path!(list, path, v.bounds, px, py, color, 2f0; dashed=true)
         end
     end
     if v.trajectory

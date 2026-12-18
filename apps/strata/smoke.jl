@@ -14,6 +14,16 @@ function smoke()
         execute!(fb, list, atlas)
         return copy(fb.pixels)
     end
+    # A dash must span multiple short contour segments and leave a gap.
+    for step in (2, 28)
+        reset!(list)
+        clear!(fb, ui.theme.bg)
+        path = Point[(x, 10.) for x in 0:step:56]
+        draw_path!(list, path, (0.,56.,0.,20.), Float32, Float32, COLORS[2], 2f0; dashed=true)
+        execute!(fb, list, atlas)
+        row = @view fb.pixels[10 * fb.width + 1:10 * fb.width + 56]
+        @assert row[4] != row[11] && row[4] == row[18]
+    end
     frame!()
     initial = frame!()
     box = viewport(widget_rect(ui, CANVAS), viewer)

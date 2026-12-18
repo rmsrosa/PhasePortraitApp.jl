@@ -19,6 +19,8 @@ with sync_playwright() as playwright:
         )
 
     check("g.data.length === 7 && g.layout.yaxis.scaleanchor === 'x'")
+    check("g.data[1].line.dash === 'dash' && g.data[2].line.dash === 'dash'")
+    check("g.data[0].line.dash === 'solid' && g.data[3].line.dash === 'solid'")
     check("g.data[4].marker.angleref === 'previous' && g.data[4].x.length > 0")
     plot = page.locator(".nsewdrag")
     box = plot.bounding_box()
