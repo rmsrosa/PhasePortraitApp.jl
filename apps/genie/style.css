@@ -27,3 +27,4 @@ body { margin:0; background:#f2f6f9; color:#192e46; font:16px system-ui,sans-ser
 #studio .mode { border-top:1px solid #dce5eb; margin:10px 0; padding-top:8px }
 #studio .clear { padding:8px; width:100%; font-weight:600 }
 #studio .time { display:grid; grid-template-columns:1fr 1fr; align-items:center }
+#studio .coordinates { font-variant-numeric:tabular-nums; line-height:1.6; white-space:pre }

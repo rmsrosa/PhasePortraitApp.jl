@@ -18,9 +18,13 @@ function smoke()
     initial = frame!()
     box = viewport(widget_rect(ui, CANVAS), viewer)
     @assert box.w > 200 && box.h > 200 && box.w/box.h ≈ 0.75f0
+    input.mouse_x = box.x - 1
+    input.mouse_y = box.y + box.h/2
+    @assert isnothing(cursor_point(box, viewer.bounds, input))
     input.mouse_x = box.x + box.w/4
     input.mouse_y = box.y + box.h/4
     input.mouse_clicked = true
+    @assert cursor_point(box, viewer.bounds, input) == (-1.5, 2.)
     selected = frame!()
     @assert isapprox(collect(last(viewer.seeds)), [-1.5, 2.]; atol=1e-5)
     @assert selected != initial
@@ -87,6 +91,9 @@ function smoke()
         frame!()
     end
     @assert length(viewer.cache.orbit.value) == 2
+    series = collect(visible_orbits(viewer.cache, viewer.seeds, ORBIT_COLORS))
+    @assert last(series[1]) != last(series[2])
+    @assert all(color -> color != FIXED_COLOR && !(color in COLORS), ORBIT_COLORS)
     viewer.mode = 1
     frame!()
     @assert length(viewer.cache.orbit.value) == 1

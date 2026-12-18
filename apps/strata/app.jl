@@ -1,8 +1,11 @@
 using Strata
 using PhasePortraitApp
+include("../orbits.jl")
 
 const CANVAS = widget_id("portrait")
-const COLORS = (rgba(101,134,154), rgba(54,211,177), rgba(252,167,85), rgba(159,164,255))
+const COLORS = (rgba(101,134,154), rgba(54,211,177), rgba(252,167,85))
+const ORBIT_COLORS = (rgba(159,164,255), rgba(189,222,96), rgba(215,147,255),
+                      rgba(90,195,255), rgba(247,222,148))
 
 Base.@kwdef mutable struct Viewer
     cache::Cache = Cache()
@@ -44,7 +47,8 @@ end
 function controls!(ui, v)
     begin_panel!(ui, "Van der Pol"; width=344f0, gap=4f0, padding=Edges(10f0))
     begin_scroll!(ui, widget_id("controls"); gap=5f0, padding=Edges(4f0))
-    ui_label!(ui, "x' = y      y' = λ(1 - x²)y - x")
+    ui_label!(ui, "x' = y")
+    ui_label!(ui, "y' = λ(1 - x²)y - x")
     lo, hi = v.λbounds
     v.λ = ui_slider!(ui, widget_id("lambda"), "λ", v.λ, lo, hi; width=260f0)
     for (i,name) in ((1,"λ"), (3,"x"), (5,"y"))
@@ -89,6 +93,9 @@ function controls!(ui, v)
     end
     start = isempty(v.seeds) ? "—" : string(round.(last(v.seeds); sigdigits=4))
     ui_label!(ui, "Start: $start")
+    point = cursor_point(viewport(widget_rect(ui, CANVAS), v), v.bounds, ui.input)
+    readout = isnothing(point) ? "( , )" : string(round.(point; sigdigits=4))
+    ui_label!(ui, "Cursor: $readout")
     begin_hstack!(ui; height=36f0, gap=4f0)
     ui_label!(ui, "Final time")
     v.time_input = stepper!(ui, "final_time", v.time_input)
@@ -142,17 +149,47 @@ function clip_segment(x, y, u, w, bounds)
     return (x, y, u, w)
 end
 
+function cursor_point(box, bounds, input)
+    box.w > 0 && box.h > 0 || return nothing
+    u = (input.mouse_x - box.x) / box.w
+    v = (input.mouse_y - box.y) / box.h
+    0 <= u <= 1 && 0 <= v <= 1 || return nothing
+    a, b, c, d = bounds
+    point = (a + u*(b-a), d - v*(d-c))
+    return validseed(point) ? point : nothing
+end
+
+function draw_path!(list, path, bounds, px, py, color, width)
+    for i in 2:length(path)
+        segment = clip_segment(path[i-1]..., path[i]..., bounds)
+        isnothing(segment) && continue
+        x, y, u, w = segment
+        draw!(list, Line(px(x), py(y), px(u), py(w)), Stroke(color, width))
+    end
+end
+
+function draw_direction!(list, from, to, px, py, color)
+    x, y = px(to[1]), py(to[2])
+    dx, dy = x - px(from[1]), y - py(from[2])
+    distance = hypot(dx, dy)
+    isfinite(distance) && distance > 0 || return
+    u, v = dx/distance, dy/distance
+    base_x, base_y = x - 12f0*u, y - 12f0*v
+    head = Triangle(Vec2(x,y), Vec2(base_x - 5f0*v, base_y + 5f0*u),
+                    Vec2(base_x + 5f0*v, base_y - 5f0*u))
+    draw!(list, head, Fill(color))
+end
+
 function portrait!(list, v, box, input, interactive, atlas)
     a,b,c,d = v.bounds
     box.w > 0 && box.h > 0 || return
     px(x) = Float32(box.x + (x-a)/(b-a) * box.w)
     py(y) = Float32(box.y + (d-y)/(d-c) * box.h)
     if interactive && input.mouse_clicked
-        x = a + (input.mouse_x-box.x)/box.w * (b-a)
-        y = d - (input.mouse_y-box.y)/box.h * (d-c)
-        if validseed((x,y)) && a <= x <= b && c <= y <= d
+        point = cursor_point(box, v.bounds, input)
+        if !isnothing(point)
             v.mode == 1 && empty!(v.seeds)
-            push!(v.seeds, (x,y))
+            push!(v.seeds, point)
         end
     end
     p = Portrait(; λ=v.λ, final_time=v.final_time, bounds=v.bounds, density=v.density, trajectory=v.trajectory,
@@ -174,18 +211,23 @@ function portrait!(list, v, box, input, interactive, atlas)
     label(px(b)+18,py(c)-5,"x")
     label(px(a)-4,py(d)-19,"y")
     set_clip!(list, box.x,box.y,box.w,box.h)
-    for (paths,color,width) in zip(values(layers), COLORS, (1f0,2f0,2f0,2.5f0))
-        for path in paths, i in 2:length(path)
-            segment = clip_segment(path[i-1]..., path[i]..., v.bounds)
-            isnothing(segment) && continue
-            x, y, u, w = segment
-            draw!(list, Line(px(x),py(y),px(u),py(w)), Stroke(color,width))
+    for (paths,color,width) in zip((layers.field, layers.dx, layers.dy), COLORS, (1f0,2f0,2f0))
+        for path in paths
+            draw_path!(list, path, v.bounds, px, py, color, width)
         end
     end
     if v.trajectory
-        for (x,y) in v.seeds
+        for (path, color) in visible_orbits(v.cache, v.seeds, ORBIT_COLORS)
+            draw_path!(list, path, v.bounds, px, py, color, 2.5f0)
+            for i in arrow_indices(path, v.bounds)
+                draw_direction!(list, path[i-1], path[i], px, py, color)
+            end
+        end
+        for (i, (x,y)) in enumerate(v.seeds)
             a <= x <= b && c <= y <= d || continue
-            draw!(list, Circle(px(x), py(y), 5f0), Fill(rgba(255,255,255)))
+            dot = Circle(px(x), py(y), 5f0)
+            draw!(list, dot, Fill(ORBIT_COLORS[mod1(i, length(ORBIT_COLORS))]))
+            draw!(list, dot, Stroke(rgba(255,255,255), 1.5f0))
         end
     end
     for (x,y) in fixedpoints(p)
