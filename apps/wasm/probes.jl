@@ -3,11 +3,11 @@ using PhasePortraitApp, OrdinaryDiffEqTsit5, StaticArrays
 import WasmTarget
 const W = WasmTarget
 import PhasePortraitApp as P
-include("parser_probe.jl")
 
 vdp(x, y, λ) = velocity(x, y, λ)[2]
 power(x, y, λ) = x^λ
 clock(x, y, λ) = Float64(time_ns())
+# Negative controls for the old frontend. The shared parser has its own UTF-8 probe.
 regex(x, y, λ) = Float64(occursin(r"[^a-z]", x > 0 ? "x" : "x+1"))
 parser(x, y, λ) = Float64(Meta.parse(x > 0 ? "x" : "y") === :x)
 function exceptions(x, y, λ)
@@ -63,7 +63,7 @@ adapted = "--adapted" in ARGS
 adapted && include("adapters.jl")
 const OUT = joinpath(@__DIR__, "probes")
 mkpath(OUT)
-for f in (vdp, power, clock, exceptions, dispatch, regex, parser, tree, arithmetic, field, curves,
+for f in (vdp, power, clock, exceptions, dispatch, regex, parser, tree, field, curves,
           roots, newton, slot, caching, adaptive, original)
     name = string(nameof(f))
     isempty(ARGS) || name in ARGS || continue

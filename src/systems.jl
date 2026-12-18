@@ -27,30 +27,7 @@ struct Term
     args::Vector{Term}
 end
 
-const FUNCTIONS = (:sin, :cos, :tan, :tanh, :exp, :log, :sqrt, :abs)
-
-function term(expr, names)
-    if expr isa Real && !(expr isa Bool) && isfinite(expr)
-        return Term(:literal, expr, 0, Term[])
-    elseif expr isa Symbol && Base.isidentifier(expr)
-        expr in (:x, :y) && return Term(expr, 0, 0, Term[])
-        expr in (:pi, :π) && return Term(:literal, π, 0, Term[])
-        expr in FUNCTIONS && throw(ArgumentError("Use $expr with parentheses."))
-        expr in (:Inf, :NaN, :nothing, :missing) && throw(ArgumentError("Invalid constant."))
-        name = string(expr)
-        name in names || push!(names, name)
-        return Term(:parameter, 0, findfirst(==(name), names), Term[])
-    elseif expr isa Expr && expr.head == :call
-        op = first(expr.args)
-        n = length(expr.args) - 1
-        if (op in FUNCTIONS && n == 1) || (op in (:/, :^) && n == 2) ||
-           (op == :- && n in (1, 2)) || (op == :+ && n >= 1) || (op == :* && n >= 2)
-            return Term(op, 0, 0, [term(arg, names) for arg in expr.args[2:end]])
-        end
-        throw(ArgumentError("Unknown call. Use * to multiply."))
-    end
-    throw(ArgumentError("Expected an arithmetic expression."))
-end
+include("parser.jl")
 
 struct PlanarSystem
     rhs::NTuple{2,String}
@@ -61,11 +38,7 @@ end
 
 function PlanarSystem(rhs::NTuple{2,String})
     names = String[]
-    terms = map(rhs) do source
-        0 < length(source) <= 256 || throw(ArgumentError("Use 1–256 characters per equation."))
-        occursin(r"[^\p{L}\p{N}_ .+*/^()\-]", source) && throw(ArgumentError("Invalid character."))
-        term(Meta.parse(source; raise=false), names)
-    end
+    terms = (parse_equation(rhs[1], names), parse_equation(rhs[2], names))
     return PlanarSystem(rhs, terms, names, ones(length(names)))
 end
 

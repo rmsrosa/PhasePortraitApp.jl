@@ -1,33 +1,27 @@
-# Feasibility only. No public input. Exercise precedence and the existing Term
-# representation without invoking the Julia frontend, symbol interning or PCRE.
-function polynomial(text, pos, min_prec)::Tuple{P.Term,Int}
-    c = text[pos]
-    pos += 1
-    if c == '('
-        left, pos = polynomial(text, pos, 0)
-        text[pos] == ')' || throw(ArgumentError("Expected )"))
-        pos += 1
-    elseif c == 'x' || c == 'y'
-        left = P.Term(c == 'x' ? :x : :y, 0., 0, P.Term[])
-    elseif '0' <= c <= '9'
-        left = P.Term(:literal, Float64(c - '0'), 0, P.Term[])
-    else
-        throw(ArgumentError("Expected variable or digit"))
+# Accept actual runtime strings from the browser via the Wasm module's memory.
+reserve_input(n::Int32) = W.linear_mem_ensure!(n)
+
+function input_string(offset, len)
+    bytes = Vector{UInt8}(undef, len)
+    for i in 1:len
+        bytes[i] = W.linear_mem_load_u8(Int32(offset+i-1))
     end
-    while pos <= length(text)
-        op = text[pos]
-        prec = op == '^' ? 3 : op == '*' ? 2 : op == '+' || op == '-' ? 1 : -1
-        prec < min_prec && break
-        right, pos = polynomial(text, pos+1, op == '^' ? prec : prec+1)
-        tag = op == '^' ? :^ : op == '*' ? :* : op == '+' ? :+ : :-
-        left = P.Term(tag, 0., 0, P.Term[left, right])
-    end
-    return left, pos
+    return String(bytes)
 end
 
-function arithmetic(x, y, λ)
-    text = λ == 1 ? "(1-x^2)*y-x" : "x+y*2"
-    node, pos = polynomial(text, 1, 0)
-    pos == length(text)+1 || throw(ArgumentError("Unexpected token"))
-    return P.evaluate(node, x, y, Float64[])
+function equations(nx::Int32, ny::Int32, x::Float64, y::Float64)
+    0 < nx <= 1024 && 0 < ny <= 1024 || return Int32(-1)
+    try
+        system = PlanarSystem((input_string(0, nx), input_string(nx, ny)))
+        for i in eachindex(system.values)
+            system.values[i] = Float64(i)
+        end
+        dx, dy = velocity(x, y, system)
+        W.linear_mem_store_f64!(Int32(0), dx)
+        W.linear_mem_store_f64!(Int32(8), dy)
+        return Int32(length(system.names))
+    catch err
+        err isa ArgumentError || rethrow()
+        return Int32(-1)
+    end
 end
