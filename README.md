@@ -43,7 +43,9 @@ julia --project=apps/strata apps/strata/app.jl
 ## Using the portrait
 
 - Click inside the plot to replace the starting point. The marker shows the
-  initial condition. Integration proceeds forward for 24 time units.
+  initial condition. Set **Final time** to a finite, positive number to
+  integrate from zero to that time (default 24). Incomplete or invalid edits
+  keep the last valid time.
 - Move λ from 0 to 5. At zero the trajectories are circles in equal units.
   At one, start near the origin and watch the orbit approach a limit cycle.
 - Enter finite axis limits in increasing order with a finite span. Invalid or
@@ -58,12 +60,14 @@ julia --project=apps/strata apps/strata/app.jl
 
 `src/PhasePortraitApp.jl` defines the model, immutable view settings and a
 bounded per-viewer cache. The OrdinaryDiffEqTsit5 solver integrates with
-adaptive steps and samples the solution every 0.02 time units. The field
+adaptive steps and samples the solution at evenly spaced times
+including the endpoint. The target spacing is 0.02 time units, with at most
+6,001 plotted points to keep long integrations responsive. The field
 uses unit directions scaled to the viewport and skips equilibria. Contour.jl
 extracts the zero levels of both velocity components on a 202 × 202 grid.
 These curves are numerical approximations and may miss fine features.
 
-Changing the initial point invalidates only the trajectory. Axis changes
+Changing the initial point or final time invalidates only the trajectory. Axis changes
 invalidate the sampled field and nullclines. Changing λ invalidates all
 three. A hidden layer is computed only when requested again. Each frontend
 handles its own screen coordinates, input events and drawing.

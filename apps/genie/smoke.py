@@ -35,6 +35,13 @@ with sync_playwright() as playwright:
         control.fill(value)
         control.press("Tab")
 
+    edit("Final time", "1.5")
+    check("g.data[3].x.length === 77")
+    edit("Final time", "0")
+    page.get_by_role("alert").filter(has_text="Final time").wait_for()
+    check("g.data[3].x.length === 77")
+    edit("Final time", "24")
+    check("g.data[3].x.length === 1202")
     edit("x maximum", "120")
     check("g.layout.xaxis.range[1] === 120")
     edit("x minimum", "40")

@@ -7,6 +7,8 @@ const COLORS = (rgba(101,134,154), rgba(54,211,177), rgba(252,167,85), rgba(159,
 Base.@kwdef mutable struct Viewer
     cache::Cache = Cache()
     λ::Float32 = 1f0
+    final_time::Float64 = Portrait().final_time
+    time_input::TextBuffer = TextBuffer(string(final_time))
     limits::NTuple{4,TextBuffer} = TextBuffer.(("-3", "3", "-4", "4"))
     bounds::NTuple{4,Float64} = Portrait().bounds
     seed::NTuple{2,Float64} = Portrait().seed
@@ -22,6 +24,16 @@ function controls!(ui, v)
     ui_label!(ui, "x' = y")
     ui_label!(ui, "y' = λ(1 - x²)y - x")
     v.λ = ui_slider!(ui, widget_id("lambda"), "λ", v.λ, 0f0, 5f0; width=220f0)
+    begin_hstack!(ui; height=38f0)
+    ui_label!(ui, "Final time")
+    ui_text_input!(ui, widget_id("final_time"), v.time_input; width=102f0)
+    end_container!(ui)
+    requested_time = parse_final_time(text_buffer_string(v.time_input))
+    if isnothing(requested_time)
+        ui_label!(ui, "Use a finite, positive time."; color=COLORS[3])
+    else
+        v.final_time = requested_time
+    end
     for (i,name) in ((1,"x"), (3,"y"))
         ui_label!(ui, "$name limits   /   min, max")
         begin_hstack!(ui; height=38f0)
@@ -99,7 +111,7 @@ function portrait!(list, v, box, input, interactive, atlas)
             v.seed = (x,y)
         end
     end
-    p = Portrait(; λ=v.λ, bounds=v.bounds, seed=v.seed, trajectory=v.trajectory,
+    p = Portrait(; λ=v.λ, final_time=v.final_time, bounds=v.bounds, seed=v.seed, trajectory=v.trajectory,
                  field=v.field, nullclines=v.nullclines, equal=v.equal)
     layers = layers!(v.cache, p)
     v.failed = trajectory_failed(p, layers)

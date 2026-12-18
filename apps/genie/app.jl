@@ -34,6 +34,8 @@ end
     @private memo = Cache()
     @in damping = 1.0
     @private accepted = Portrait().bounds
+    @private duration = Portrait().final_time
+    @in time_input = string(Portrait().final_time)
     @in xmin = "-3"
     @in xmax = "3"
     @in ymin = "-4"
@@ -46,7 +48,7 @@ end
     @out message = ""
     @out figure = Dict{String,Any}("data"=>Any[], "layout"=>Dict())
 
-    @onchange isready, damping, xmin, xmax, ymin, ymax, seed, trajectory, field, nullclines, equal begin
+    @onchange isready, damping, time_input, xmin, xmax, ymin, ymax, seed, trajectory, field, nullclines, equal begin
         isready || return
         if !validseed(seed)
             message = PhasePortraitApp.SEED_MESSAGE
@@ -57,11 +59,17 @@ end
         if !isnothing(limits)
             accepted = limits
         end
-        state = Portrait(; λ=damping, bounds=accepted, seed=Tuple(seed),
+        requested_time = parse_final_time(time_input)
+        if !isnothing(requested_time)
+            duration = requested_time
+        end
+        state = Portrait(; λ=damping, final_time=duration, bounds=accepted, seed=Tuple(seed),
                          trajectory, field, nullclines, equal)
         paths = layers!(memo, state)
         message = if isnothing(limits)
             PhasePortraitApp.BOUNDS_MESSAGE
+        elseif isnothing(requested_time)
+            PhasePortraitApp.TIME_MESSAGE
         elseif trajectory_failed(state, paths)
             PhasePortraitApp.SOLVE_MESSAGE
         else
