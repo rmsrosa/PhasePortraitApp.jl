@@ -1,7 +1,8 @@
 # PhasePortraitApp.jl
 
-Explore the Van der Pol oscillator in a browser or a native Strata window.
-Both applications use the same Julia engine.
+Explore two-dimensional autonomous systems in a browser or a native Strata
+window. Both applications use the same Julia engine and start with the
+Van der Pol oscillator.
 
 ```math
 \dot{x} = y, \qquad \dot{y} = \lambda (1-x^2)y - x
@@ -48,6 +49,27 @@ interactive window.
 julia --project=apps/strata apps/strata/app.jl --backend=cpu
 ```
 
+## Choosing or editing a system
+
+Load the Van der Pol oscillator, damped pendulum, Duffing oscillator, Hopf
+normal form or linear saddle from the menu. Each example loads its own
+parameter defaults. The axes, starting points and integration time stay in place.
+
+Edit either right-hand side and press **Enter**, **Tab**, click outside the
+field or choose **Apply equations**. For example, try `y` and `-k*x-b*y`.
+Two sliders appear for `k` and `b`. A name used in both equations gets one
+slider. New parameters start at 1 with limits −5 and 5. Editing a formula
+preserves values and limits for names still present. Scroll the controls to
+reach additional sliders. Invalid syntax leaves the last valid system active.
+
+Use Julia arithmetic with `+`, `-`, `*`, `/`, `^` and parentheses. Write
+multiplication explicitly, as in `a*(1-x^2)`. Each field accepts up to 256
+characters. The variables are `x` and `y`. Use `pi` or `π` for the constant.
+The supported single-argument functions are `sin`, `cos`, `tan`, `tanh`, `exp`,
+`log`, `sqrt` and `abs`. Other bare identifiers, including Greek letters,
+represent parameters. Check the slider names for typos. The editor interprets
+a restricted expression tree and cannot execute arbitrary Julia code.
+
 ## Using the portrait
 
 - In **Single trajectory**, each click replaces the starting point. In
@@ -61,17 +83,17 @@ julia --project=apps/strata apps/strata/app.jl --backend=cpu
   final time by one unit. Set **Final time** to a finite, positive number to
   integrate from zero to that time (default 24). Incomplete or invalid edits
   keep the last valid time.
-- Set the λ slider limits (initially 0 and 5). Narrowing the range clamps λ
-  to the nearest endpoint if needed. At zero the trajectories are circles in equal units.
+- Set limits for each slider. Narrowing a range clamps its value to the
+  nearest endpoint if needed. For Van der Pol, λ starts at 1 in [0, 5]. At zero the trajectories are circles in equal units.
   At one, start near the origin and watch the orbit approach a limit cycle.
 - Enter finite axis limits in increasing order with a finite span. Invalid or
   incomplete edits leave the last valid view in place. Equal units preserves
   the limits and centers the plot within the available space.
 - If a trajectory overflows or exceeds the solver budget, the other layers
-  remain available. Click a different point or change λ to retry.
+  remain available. Click a different point or change a parameter to retry.
 - **Grid density** sets the number of field samples per axis (5 to 41,
-  default 19). The pink marker identifies the Van der Pol fixed point at
-  (0, 0). Clearing trajectories leaves this marker in place.
+  default 19). Pink diamonds mark fixed points. Clearing trajectories
+  leaves these markers in place.
 - Toggle the trajectories, direction arrows and nullclines independently.
   Dashed nullclines mark where the respective velocity components vanish.
   Trajectories use solid lines.
@@ -85,12 +107,18 @@ including the endpoint. The target spacing is 0.02 time units, with at most
 6,001 plotted points to keep long integrations responsive. The field
 uses unit directions scaled to the viewport and skips equilibria. Contour.jl
 extracts the zero levels of both velocity components on a 202 × 202 grid.
-These curves are numerical approximations and may miss fine features.
+The Van der Pol fixed point is known exactly. For other systems the engine
+searches a 32 × 32 grid for sign changes in both components and refines
+candidates with Newton iterations. It can miss nearby or degenerate roots
+and does not trace continua of equilibria. Interpret plots near singularities
+with care. A nonfinite sample suppresses that component’s nullclines, and
+discontinuities can look like zero crossings.
 
 Adding a starting point reuses the other trajectories. Changing the final
 time recomputes all selected trajectories. Density affects only arrows. Axis changes
-invalidate the sampled field and nullclines. Changing λ invalidates all
-three. A hidden layer is computed only when requested again. Each frontend
+invalidate the sampled field, nullclines and fixed points. Changing an
+equation or a parameter value invalidates every layer. A hidden layer is
+computed only when requested again. Each frontend
 handles its own screen coordinates, input events and drawing.
 
 ## Interface tests

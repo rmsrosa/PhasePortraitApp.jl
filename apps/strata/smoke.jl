@@ -49,11 +49,11 @@ function smoke()
     viewer.field = viewer.trajectory = viewer.nullclines = false
     @assert frame!() != selected
     viewer.equal = false
-    viewer.inputs[3:6] .= TextBuffer.(("-5","3","-1","6"))
+    viewer.inputs .= TextBuffer.(("-5","3","-1","6"))
     frame!()
     @assert viewer.bounds == (-5.,3.,-1.,6.)
     viewer.field = viewer.trajectory = viewer.nullclines = true
-    viewer.inputs[3:6] .= TextBuffer.(("2000", "3000", "-100", "100"))
+    viewer.inputs .= TextBuffer.(("2000", "3000", "-100", "100"))
     frame!()
     box = viewport(widget_rect(ui, CANVAS), viewer)
     input.mouse_x = box.x + box.w/2
@@ -62,11 +62,11 @@ function smoke()
     frame!()
     input.mouse_clicked = false
     @assert last(viewer.seeds)[1] > 2000 && viewer.failed
-    viewer.inputs[3:6] .= TextBuffer.(("", "3000", "-100", "100"))
-    viewer.λ = 0f0
+    viewer.inputs .= TextBuffer.(("", "3000", "-100", "100"))
+    viewer.settings[1] = Parameter("λ", 0, 0, 5)
     frame!()
     @assert viewer.bounds == (2000.,3000.,-100.,100.) && !viewer.failed
-    viewer.inputs[3:6] .= TextBuffer.(("-1e-60", "1e-60", "-1e-60", "1e-60"))
+    viewer.inputs .= TextBuffer.(("-1e-60", "1e-60", "-1e-60", "1e-60"))
     frame!()
     @assert viewer.bounds[1] == -1e-60
     function click_widget(key)
@@ -79,12 +79,22 @@ function smoke()
         input.mouse_clicked = false
         frame!()
     end
-    viewer.inputs[3:6] .= TextBuffer.(("-3", "3", "-4", "4"))
+    viewer.inputs .= TextBuffer.(("-3", "3", "-4", "4"))
     frame!()
+    click_widget("parameter_limit2:1")
+    @assert only(viewer.settings).hi == 6
     click_widget("limit2:1")
-    @assert viewer.λbounds == (0f0, 6f0)
-    click_widget("limit4:1")
     @assert viewer.bounds[2] == 4
+    function scroll_controls(amount)
+        input.mouse_x = input.mouse_y = 100f0
+        input.wheel_y = amount
+        frame!()
+        input.wheel_y = 0f0
+        for _ in 1:20
+            frame!()
+        end
+    end
+    scroll_controls(-12f0)
     click_widget("final_time:-1")
     @assert viewer.final_time == 23
     click_widget("clear")
@@ -107,6 +117,35 @@ function smoke()
     viewer.mode = 1
     frame!()
     @assert length(viewer.cache.orbit.value) == 1
+    scroll_controls(12f0)
+    click_widget("examples")
+    menu = widget_rect(ui, widget_id("examples"))
+    # Fourth entry in the Strata popup (4 px gap, 4 px padding, 30 px rows).
+    input.mouse_y = menu.y + menu.h + 8f0 + 3.5f0 * 30f0
+    input.mouse_clicked = true
+    frame!()
+    input.mouse_clicked = false
+    frame!()
+    @assert length(viewer.settings) == 3
+    @assert length(viewer.cache.roots.value) == 3
+    click_widget("rhsx")
+    viewer.equations = (TextBuffer("x-k"), TextBuffer("-y"))
+    input.last_key = Strata.KEY_RETURN
+    frame!()
+    input.last_key = 0
+    @assert only(viewer.settings).name == "k"
+    viewer.equations = (TextBuffer("sin("), TextBuffer("-y"))
+    input.last_key = Strata.KEY_TAB
+    frame!()
+    input.last_key = 0
+    @assert !isempty(viewer.edit_error) && viewer.system.rhs[1] == "x-k"
+    viewer.equations = (TextBuffer("x"), TextBuffer("-y"))
+    click_widget("rhsy")
+    click_widget("rhsx")
+    @assert isempty(viewer.settings) && isempty(viewer.edit_error)
+    viewer.equations = (TextBuffer("x"), TextBuffer("v-y"))
+    click_widget("apply")
+    @assert only(viewer.settings).name == "v"
     println("Strata CPU rendering, selection, visibility and bounds passed")
     return initial
 end

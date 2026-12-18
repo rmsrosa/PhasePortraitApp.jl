@@ -190,3 +190,39 @@ include("../apps/orbits.jl")
     series = collect(visible_orbits(cache, seeds, (:blue, :green, :purple)))
     @test last.(series) == [:blue, :purple, :blue]
 end
+
+@testset "Editable equations and parameters" begin
+    for example in EXAMPLES
+        system = PlanarSystem(example.rhs)
+        @test system.names == [p.name for p in example.params]
+        p = Portrait(system=with_parameters(system, [q.value for q in example.params]))
+        @test !isempty(layers!(Cache(), p).orbit)
+        @test length(fixedpoints(p)) == (example.name == "Duffing oscillator" ? 3 : 1)
+    end
+    system = PlanarSystem(("a*x + β*sin(y) - a", "β*y + rate_2*cos(pi)"))
+    @test system.names == ["a", "β", "rate_2"]
+    @test velocity(3., 0., with_parameters(system, (2, 3, 4))) == (4., -4.)
+    @test_throws ArgumentError with_parameters(system, (2,))
+    kept = Parameter("β", 3, -1, 8)
+    @test parameter_settings(system, [kept, Parameter("old", 0, 0, 1)]) ==
+        [Parameter("a", 1, -5, 5), kept, Parameter("rate_2", 1, -5, 5)]
+    for invalid in ("", "x+", "a=1", "run(x)", "x.y", "sin(x,y)", "sin", "NaN",
+                    "Inf", "exit()", "log()", "x;y", "@time x", "x[1]", "x"^257)
+        @test_throws ArgumentError PlanarSystem(("x", invalid))
+    end
+    @test isnan(first(velocity(-1., 0., PlanarSystem(("sqrt(x)", "y")))))
+    @test isempty(fixedpoints(Portrait(system=PlanarSystem(("1", "x")))))
+    @test isempty(fixedpoints(Portrait(system=PlanarSystem(("x", "x")))))
+    cache = Cache()
+    old = nothing
+    for (rhs, k) in [(("x-k", "-y-1"), 1.), (("x-k", "-y-1"), 2.), (("k-x", "y+1"), 2.)]
+        p = Portrait(system=with_parameters(PlanarSystem(rhs), [k]), final_time=0.2)
+        current = layers!(cache, p)
+        @test only(fixedpoints(p, cache)) == (k, -1.)
+        @test layers!(cache, p) === current
+        if old !== nothing
+            @test all(a !== b for (a, b) in zip(old, current))
+        end
+        old = current
+    end
+end
