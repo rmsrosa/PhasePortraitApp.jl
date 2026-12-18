@@ -1,0 +1,16 @@
+[deps]
+OrdinaryDiffEqTsit5 = "b1df2697-797e-41e3-8120-5422d3b24e4a"
+PhasePortraitApp = "2be037ca-d1c8-4bc1-b6f9-bedae26a1676"
+StaticArrays = "90137ffa-7385-5640-81b9-e52037218182"
+Strata = "7a3e8b12-4c91-4d5a-9b21-1f8e4a6d3c01"
+WasmTarget = "9f3a1415-1112-405b-ae89-c61daf9872bd"
+
+[sources]
+PhasePortraitApp = {path = "../.."}
+Strata = {url = "https://github.com/dustinthomas/Strata.jl.git", rev = "31da1fa9aaf7c3b2869395fac8ca11629715ff15"}
+
+[compat]
+OrdinaryDiffEqTsit5 = "=2.1.6"
+Strata = "=1.3.0"
+WasmTarget = "=0.8.1"
+julia = "~1.12"

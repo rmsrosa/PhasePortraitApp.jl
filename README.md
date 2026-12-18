@@ -49,6 +49,12 @@ interactive window.
 julia --project=apps/strata apps/strata/app.jl --backend=cpu
 ```
 
+### Experimental static browser build
+
+The [WebAssembly prototype](apps/wasm/README.md) runs Van der Pol locally in a
+WasmGC browser. It reuses the Strata view and requires a separate build
+environment. The full equation editor is available in Genie and native Strata.
+
 ## Choosing or editing a system
 
 Load the Van der Pol oscillator, damped pendulum, Duffing oscillator, Hopf

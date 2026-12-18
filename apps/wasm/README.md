@@ -1,0 +1,186 @@
+# Static Van der Pol prototype
+
+This is a separate Julia **build** environment. It follows the
+[Strata compilation guide](https://github.com/dustinthomas/Strata.jl/blob/31da1fa9aaf7c3b2869395fac8ca11629715ff15/docs/src/guides/wasm.md)
+and pins Strata by commit because it uses internal font helpers from
+`examples/web/element_viewer`. Keep `LocalPreferences.toml` beside this project.
+Use system FreeType on the build machine. Use Julia 1.12.7 explicitly for
+these commands. No change to the Juliaup default or to the other projects
+is required.
+
+From this directory, with Julia 1.12.7 installed via Juliaup:
+
+```sh
+julia +1.12.7 --startup-file=no --project=. -e 'using Pkg; Pkg.instantiate()'
+julia +1.12.7 --startup-file=no -O0 --project=. build.jl
+python -m http.server --directory dist
+```
+
+Open the static site at http://localhost:8000/ in a WasmGC browser. The
+HTTP server only delivers files. A future GitHub Pages workflow should
+upload just the contents of `dist/`. There is no deployment step here.
+
+## Diagnostics
+
+Install Python Playwright and Chromium. Set `CHROMIUM` to the path to a
+system Chromium, or install Playwright's browser with `playwright install chromium`.
+Use a Julia 1.12.7 executable for the native reference.
+
+```sh
+JULIA="$(julia +1.12.7 -e 'print(joinpath(Sys.BINDIR,"julia"))')" python smoke.py
+julia +1.12.7 -O0 --project=. probes.jl
+python check_probes.py
+```
+
+The smoke test loads the site below a URL prefix, shuts down HTTP, takes
+the browser offline, exercises the canvas and collects trajectory samples.
+The native process only runs after the browser exits. The independent
+probes are exploratory. Unsupported entries leave diagnostics in
+`probes/*.log`. Pass names such as `adaptive original` to compile a subset.
+
+## Reproducing the upstream baseline
+
+Using the same Julia executable, Node 22 or later and a clean Strata checkout
+at the revision in Project.toml, run from Strata's root:
+
+```sh
+julia +1.12.7 --project=examples/web/science -e 'using Pkg; Pkg.instantiate()'
+julia +1.12.7 -O0 --project=examples/web/science examples/web/science/build.jl flux
+node examples/web/science/bundle.mjs flux
+python /path/to/PhasePortraitApp.jl/apps/wasm/check_flux.py build/web/flux/flux.html
+```
+
+## Design and scope
+
+The browser uses the desktop `viewer.jl` layout, layer controls, clipping,
+dashes, arrows, marker drawing and coordinate transforms. A smaller Strata
+panel replaces the native text editor for this experiment. It fixes the
+system to Van der Pol, the bounds to [−3, 3] × [−4, 4], and exposes sliders
+for λ (0–5) and duration (1–48). The canvas is 1100 × 800 logical pixels
+scaled by CSS. It uses the CPU renderer, so the host only transfers pointer
+events and copies RGBA pixels. There is no independent JavaScript plotter.
+
+[Element Viewer](https://github.com/dustinthomas/Strata.jl/tree/31da1fa9aaf7c3b2869395fac8ca11629715ff15/examples/web/element_viewer)
+supplies the font-atlas codec and system-info overlay. The
+[science examples](https://github.com/dustinthomas/Strata.jl/tree/31da1fa9aaf7c3b2869395fac8ca11629715ff15/examples/web/science)
+demonstrate a shared view with a browser-specific entry point. The baked
+atlas replaces runtime FreeType access. Framebuffer copies and Julia path
+allocations still cost memory. The host draws on demand in a worker and
+coalesces pointer motion. It does not run a continuous animation loop.
+
+### Investigation
+
+The [WasmTarget showcase](https://grouptherapyorg.github.io/WasmTarget.jl/showcase/)
+uses out-of-place Tsit5 with static vectors for Lorenz. The
+[support matrix](https://grouptherapyorg.github.io/WasmTarget.jl/support/)
+also lists in-place solves for small, concretely typed systems. The
+`adaptive` probe tests that first recipe with our velocity function.
+`original` tests the native integration path, including its mutable budget,
+error checks and path conversion. Run this additional command before
+`check_probes.py` to test the target-local adaptations separately:
+
+```sh
+julia +1.12.7 -O0 --project=. probes.jl --adapted slot curves original
+```
+
+- The Julia frontend behind `Meta.parse`, PCRE behind `occursin` with a
+  regex, and indirect calls through `Vector{Any}` fail closed-world checks.
+  Floating-point powers, the recursive Term evaluator and typed exception
+  handling work on the tested paths. A stack trace import must return a
+  non-null JS value when an exception is thrown.
+- `parser_probe.jl` constructs the existing Term nodes directly for a tiny
+  polynomial grammar with precedence, parentheses and right-associative
+  powers. It is an experiment on fixed inputs only. Before exposing arbitrary
+  text, a full parser would need bounded input and nesting, identifiers,
+  decimal and scientific literals, unary signs, constants and all supported
+  functions, with parity and rejection tests against the native editor.
+- The native cache's visibility flags are runtime values. Even a field-only
+  call to `layers!` pulls in the solver and Contour during compilation. The
+  `slot` probe isolates cache reuse and invalidation. The interpolator in
+  Contour 0.6.3 needs a concrete vertex type. The overlay calls its existing
+  marching-squares implementation with `Point` for the app's aligned grids.
+- The default trim patch for `time_ns()` returns zero. A real elapsed-time
+  check requires an import. The browser worker supplies `performance.now()`.
+
+## Numerical contract and next steps
+
+The build stays outside `src/`. WasmTarget overlays specialize the parameter
+vector copy, the contour entry point, the clock and solver boundary. The
+prototype explicitly constructs a two-component in-place ODEProblem with the
+shared `oscillator!` and a scalar Van der Pol budget. It supplies a concrete
+copy for that budget and emits `(u[1], u[2])` instead of inferring the length
+of `Tuple(u)` from a vector. It keeps adaptive Tsit5, the same initial-scale
+absolute tolerance, relative tolerance 1e-7, save grid, 30,000-iteration cap
+and time budget. No fixed-step fallback is used.
+
+The solver adapter assumes Van der Pol and must **not** be enabled for
+custom equations. Before extending the target, consider moving point
+conversion, tolerances and the sampling grid into small typed shared helpers
+and introducing a concrete per-system budget. That would avoid keeping the
+solve configuration synchronized in two files. Agree on these engine changes
+before implementing them. A full editor also needs compatible parsing,
+text input, focus and keyboard handling, and a glyph policy for user-defined
+parameter names. Broader browser testing and a measured choice of CPU or
+WebGL2 presentation should precede Pages deployment.
+
+## Measured results
+
+One Linux cloud run used Julia 1.12.7, Strata 1.3.0 at the pinned revision,
+WasmTarget 0.8.1, OrdinaryDiffEqTsit5 2.1.6, Contour 0.6.3, StaticArrays
+1.9.26 and headless Chromium 156.0.8078.79. The default Juliaup release
+remained 1.13.5. The upstream Flux rebuild took 322 seconds after
+instantiation and emitted 260,936 bytes of WasmGC. The browser displayed
+the WebGL2 demo and selected item 5 on click.
+
+The prototype's timed compiler call took 846 seconds including optimization,
+excluding dependency installation, startup and atlas baking. A cold package
+precompile took roughly eight minutes. Some experiments ran concurrently.
+Treat these as observations, not a CI time guarantee.
+
+| Static asset | Bytes |
+| --- | ---: |
+| app.wasm | 939,715 |
+| atlas.bin | 1,694,468 |
+| HTML and two JavaScript files | 4,628 |
+| Total | 2,638,811 |
+| ZIP with deflate level 9 | 686,046 |
+
+In a local HTTP run the first frame arrived 464 ms after the host started.
+Drawing and copying that first frame in the worker took 233 ms. The median
+of 12 cached pointer updates was 26.85 ms. A new seed took 48.3 ms and
+changing λ took 40.0 ms, including rendering. These worker times exclude
+message transit, test readback and display. Startup varied across runs.
+The smoke test counted solver clock calls on fresh solves and none on
+cached pointer updates. It also exercised multiple orbits, changing time,
+clearing, and hiding field pixels. The server was stopped and Chromium
+was offline during interaction. Only Chromium was tested.
+
+Maximum absolute difference over both coordinates at 1,201 saved times
+per orbit, relative to native Julia 1.12.7 through `layers!`, t = 0 to 24:
+
+| λ | Initial point (rounded) | Max difference |
+| ---: | --- | ---: |
+| 1 | (2, 0) | 1.84e-12 |
+| 1 | (0.894410, 1.043478) | 1.22e-15 |
+| 2.28125 | (0.894410, 1.043478) | 3.09e-12 |
+
+The standalone probes used three scalar input triples each. These are
+spot checks, not bounds on arbitrary trajectories or contour geometry.
+
+| Probe | WASM bytes | Browser comparison |
+| --- | ---: | --- |
+| Shared velocity, second component | 93 | Exact |
+| Adaptive Tsit5 with static vectors | 355,299 | Final x within 5.11e-15 |
+| Vector field | 101,288 | Sampled arrow tip x exact |
+| Contour with concrete vertex type | 117,378 | 4, 4 and 2 paths, matching native |
+| Van der Pol and Newton saddle roots | 3,125 and 57,748 | One root each |
+| Fixed-point cache slot | 58,656 | Reuse and invalidation passed |
+| Evaluator and polynomial parser | 52,487 and 53,625 | Exact |
+| Powers and exceptions | 17,666 and 5,085 | Exact |
+| Unpatched clock | 48 | Compiled but always zero |
+
+The direct `original`, `curves`, `caching`, `dispatch`, `regex` and `parser`
+probes failed compilation for the reasons above. The integrated build
+uses the adapters and successfully runs those numerical layers. It does
+not attempt dynamic dispatch, regex matching or Julia source parsing in
+the browser.
