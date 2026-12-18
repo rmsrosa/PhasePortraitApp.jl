@@ -2,16 +2,21 @@
 import functools
 import http.server
 import os
+import shutil
 import statistics
 import subprocess
+import tempfile
 import threading
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
 root = Path(__file__).resolve().parent
-handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=root)
-with http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as pw:
+with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
+    prefix = "PhasePortraitApp.jl"
+    shutil.copytree(root / "dist", Path(site) / prefix)
+    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=site)
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM"))
     page = browser.new_page(viewport={"width": 1100, "height": 800})
@@ -19,7 +24,15 @@ with http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_
     page.on("pageerror", lambda err: errors.append(str(err)))
     page.on("websocket", lambda ws: errors.append(ws.url))
     page.on("console", lambda msg: print(msg.text) if msg.type == "error" else None)
-    page.goto(f"http://127.0.0.1:{server.server_port}/dist/?test")
+    base = f"http://127.0.0.1:{server.server_port}/{prefix}/"
+
+    def check_request(request):
+        if not request.url.startswith(base):
+            errors.append(request.url)
+
+    page.context.on("request", check_request)
+    page.goto(base + "?test")
+    assert page.get_by_text("Experimental").is_visible()
     page.wait_for_function("document.querySelector('canvas').dataset.frame || "
                            "document.querySelector('#status').innerText.startsWith('Unable')")
     canvas = page.locator("canvas")
@@ -27,6 +40,7 @@ with http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_
     print(browser.version, page.evaluate(state), flush=True)
     assert canvas.get_attribute("data-frame"), page.locator("#status").inner_text()
     server.shutdown()
+    server.server_close()
     page.context.set_offline(True)
 
     def wait_frame(before):

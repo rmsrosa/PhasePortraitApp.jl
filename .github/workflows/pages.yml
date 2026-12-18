@@ -1,0 +1,70 @@
+name: Publish WASM prototype
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/pages.yml
+      - Project.toml
+      - src/**
+      - apps/orbits.jl
+      - apps/strata/viewer.jl
+      - apps/wasm/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wasm-pages-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: '1.12.7'
+      - uses: julia-actions/cache@v3
+        with:
+          delete-old-caches: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install FreeType and Chromium
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libfreetype6 fonts-dejavu-core
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Instantiate the isolated WASM project
+        run: julia --startup-file=no --project=apps/wasm -e 'using Pkg; Pkg.instantiate()'
+      - name: Run numerical tests with the WASM project dependencies
+        run: julia --startup-file=no --project=apps/wasm test/runtests.jl
+      - name: Compile the Strata viewer and bake the font atlas
+        run: julia --startup-file=no -O0 --project=apps/wasm apps/wasm/build.jl
+      - name: Exercise the offline GUI and compare trajectories with Julia
+        run: python apps/wasm/smoke.py
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: apps/wasm/dist
+
+  deploy:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy the tested artifact
+        id: deployment
+        uses: actions/deploy-pages@v5

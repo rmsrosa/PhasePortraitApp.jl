@@ -51,9 +51,12 @@ julia --project=apps/strata apps/strata/app.jl --backend=cpu
 
 ### Experimental static browser build
 
-The [WebAssembly prototype](apps/wasm/README.md) runs Van der Pol locally in a
-WasmGC browser. It reuses the Strata view and requires a separate build
-environment. The full equation editor is available in Genie and native Strata.
+The experimental Van der Pol prototype runs locally in a WasmGC browser.
+It reuses the Strata view and needs no
+Julia server. The full equation editor is available in Genie and native Strata.
+After the first [GitHub Pages release](apps/wasm/README.md#github-pages),
+open [the prototype](https://rmsrosa.github.io/PhasePortraitApp.jl/) or
+[build it locally](apps/wasm/README.md).
 
 ## Choosing or editing a system
 
