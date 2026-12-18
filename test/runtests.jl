@@ -226,3 +226,5 @@ end
         old = current
     end
 end
+
+include("parser.jl")

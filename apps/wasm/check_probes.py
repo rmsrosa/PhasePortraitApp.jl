@@ -9,7 +9,9 @@ with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM"))
     page = browser.new_page()
     print(browser.version)
-    probes = sorted((Path(__file__).parent / "probes").glob("*.wasm"))
+    # The equation parser has a separate string-based ABI and check_parser.py.
+    probes = sorted(p for p in (Path(__file__).parent / "probes").glob("*.wasm")
+                    if p.name != "equations.wasm")
     assert probes, "Compile probes.jl first"
     failures = []
     for path in probes:

@@ -68,13 +68,28 @@ slider. New parameters start at 1 with limits −5 and 5. Editing a formula
 preserves values and limits for names still present. Scroll the controls to
 reach additional sliders. Invalid syntax leaves the last valid system active.
 
-Use Julia arithmetic with `+`, `-`, `*`, `/`, `^` and parentheses. Write
-multiplication explicitly, as in `a*(1-x^2)`. Each field accepts up to 256
-characters. The variables are `x` and `y`. Use `pi` or `π` for the constant.
-The supported single-argument functions are `sin`, `cos`, `tan`, `tanh`, `exp`,
-`log`, `sqrt` and `abs`. Other bare identifiers, including Greek letters,
-represent parameters. Check the slider names for typos. The editor interprets
-a restricted expression tree and cannot execute arbitrary Julia code.
+### Equation syntax
+
+The shared Julia parser builds an arithmetic tree directly. It never executes
+the text as Julia code. Both equations share the same parameter list, ordered
+by first appearance across the two fields.
+
+- Use `x` and `y` for the coordinates and `pi` or `π` for the constant.
+  Parameter names start with a letter or underscore and can include numbers.
+  Greek letters work, as in `λ*(1-x^2)*y-x`. Check slider names for typos.
+- Use decimal numbers such as `.5`, `1_000` or `2.5e-3`. For a parameter
+  named `e`, write `2*e` to distinguish it from an exponent.
+- Use `+`, `-`, `*`, `/`, `^` and parentheses. Powers associate to the
+  right. For example, `2^3^2` is 512 and `-x^2` means `-(x^2)`.
+- Prefer explicit multiplication, especially between names. The parser reads
+  `xy` as one parameter. It also accepts `2x`, `2(x+1)` and `(x+1)y`.
+  As in Julia, `1/2x` means `1/(2*x)`.
+- The single-argument functions are `sin`, `cos`, `tan`, `tanh`, `exp`,
+  `log`, `sqrt` and `abs`. Write the opening parenthesis directly after
+  the name, as in `sin(x)`.
+- Each field accepts at most 256 characters. The parser limits recursive
+  nesting to 64 levels. Incomplete expressions and unsupported syntax keep
+  the last valid portrait.
 
 ## Using the portrait
 

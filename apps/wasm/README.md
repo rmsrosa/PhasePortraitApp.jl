@@ -38,6 +38,31 @@ The native process only runs after the browser exits. The independent
 probes are exploratory. Unsupported entries leave diagnostics in
 `probes/*.log`. Pass names such as `adaptive original` to compile a subset.
 
+## Runtime parser test
+
+With the same environment and Playwright installation, run:
+
+```sh
+julia +1.12.7 --startup-file=no -O0 --project=. build_parser.jl
+python check_parser.py
+```
+
+This builds only `probes/equations.wasm`. Chromium sends pairs of UTF-8
+strings through linear memory to the shared `PlanarSystem` constructor.
+The test assigns parameters 1, 2, … in discovery order, evaluates both
+components at (2, −0.5), and checks the parameter count and results.
+It tries invalid input first to check that the same instance remains
+usable after errors. The probe does not need the font atlas or a server.
+
+With Julia 1.12.7 and WasmTarget 0.8.1 the standalone parser and evaluator
+compiled to 224,263 bytes. Chromium 156 passed 14 valid equation pairs and
+22 rejection cases. This size is for the standalone module only.
+
+This replaces the fixed-input polynomial experiment. Genie, native Strata
+and this probe use the same parser. The static Van der Pol app still has
+no equation input. Its solver adapter needs to handle general systems
+before the editor can be connected safely.
+
 ## Reproducing the upstream baseline
 
 Using the same Julia executable, Node 22 or later and a clean Strata checkout
@@ -88,12 +113,10 @@ julia +1.12.7 -O0 --project=. probes.jl --adapted slot curves original
   Floating-point powers, the recursive Term evaluator and typed exception
   handling work on the tested paths. A stack trace import must return a
   non-null JS value when an exception is thrown.
-- `parser_probe.jl` constructs the existing Term nodes directly for a tiny
-  polynomial grammar with precedence, parentheses and right-associative
-  powers. It is an experiment on fixed inputs only. Before exposing arbitrary
-  text, a full parser would need bounded input and nesting, identifiers,
-  decimal and scientific literals, unary signs, constants and all supported
-  functions, with parity and rejection tests against the native editor.
+- The `parser` and `regex` entries in `probes.jl` intentionally exercise
+  the old unsupported dependencies as negative controls. The shared
+  arithmetic parser in `src/parser.jl` constructs Term nodes directly
+  and never interns parameter names as symbols.
 - The native cache's visibility flags are runtime values. Even a field-only
   call to `layers!` pulls in the solver and Contour during compilation. The
   `slot` probe isolates cache reuse and invalidation. The interpolator in
@@ -118,12 +141,12 @@ custom equations. Before extending the target, consider moving point
 conversion, tolerances and the sampling grid into small typed shared helpers
 and introducing a concrete per-system budget. That would avoid keeping the
 solve configuration synchronized in two files. Agree on these engine changes
-before implementing them. A full editor also needs compatible parsing,
+before implementing them. A full editor still needs
 text input, focus and keyboard handling, and a glyph policy for user-defined
 parameter names. Broader browser testing and a measured choice of CPU or
 WebGL2 presentation should precede Pages deployment.
 
-## Measured results
+## Original prototype measurements
 
 One Linux cloud run used Julia 1.12.7, Strata 1.3.0 at the pinned revision,
 WasmTarget 0.8.1, OrdinaryDiffEqTsit5 2.1.6, Contour 0.6.3, StaticArrays
@@ -175,7 +198,7 @@ spot checks, not bounds on arbitrary trajectories or contour geometry.
 | Contour with concrete vertex type | 117,378 | 4, 4 and 2 paths, matching native |
 | Van der Pol and Newton saddle roots | 3,125 and 57,748 | One root each |
 | Fixed-point cache slot | 58,656 | Reuse and invalidation passed |
-| Evaluator and polynomial parser | 52,487 and 53,625 | Exact |
+| Evaluator and original polynomial probe | 52,487 and 53,625 | Exact |
 | Powers and exceptions | 17,666 and 5,085 | Exact |
 | Unpatched clock | 48 | Compiled but always zero |
 
