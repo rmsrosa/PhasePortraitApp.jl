@@ -8,10 +8,10 @@
       <input id="lambda" type="range" min="0" max="5" step="0.05" v-model.number="damping">
       <h3>Axis limits</h3>
       <p v-for="axis in ['x','y']">{{axis}}
-        <input v-if="axis==='x'" id="xmin" aria-label="x minimum" type="number" v-model.lazy.number="xmin">
-        <input v-else aria-label="y minimum" type="number" v-model.lazy.number="ymin">
-        <input v-if="axis==='x'" aria-label="x maximum" type="number" v-model.lazy.number="xmax">
-        <input v-else aria-label="y maximum" type="number" v-model.lazy.number="ymax">
+        <input v-if="axis==='x'" id="xmin" aria-label="x minimum" type="number" step="any" :value="xmin" v-on:change="e => xmin = e.target.value">
+        <input v-else aria-label="y minimum" type="number" step="any" :value="ymin" v-on:change="e => ymin = e.target.value">
+        <input v-if="axis==='x'" aria-label="x maximum" type="number" step="any" :value="xmax" v-on:change="e => xmax = e.target.value">
+        <input v-else aria-label="y maximum" type="number" step="any" :value="ymax" v-on:change="e => ymax = e.target.value">
       </p>
       <div role="alert" style="color:#ac3923">{{message}}</div>
       <label><input type="checkbox" id="equal" v-model="equal"> Equal units</label>
@@ -23,7 +23,7 @@
     </aside>
     <article>
       <div id="chart"><!--chart--></div>
-      <footer>Click to set the initial point · ({{seed[0].toFixed(2)}}, {{seed[1].toFixed(2)}})</footer>
+      <footer>Click to set the initial point · ({{seed.map(x => x && 0.01 > Math.abs(x) ? x.toExponential(2) : x.toFixed(2)).join(', ')}})</footer>
     </article>
   </section>
 </main>

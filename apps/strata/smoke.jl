@@ -31,6 +31,23 @@ function smoke()
     viewer.limits = TextBuffer.(("-5","3","-1","6"))
     frame!()
     @assert viewer.bounds == (-5.,3.,-1.,6.)
+    viewer.field = viewer.trajectory = viewer.nullclines = true
+    viewer.limits = TextBuffer.(("2000", "3000", "-100", "100"))
+    frame!()
+    box = viewport(widget_rect(ui, CANVAS), viewer)
+    input.mouse_x = box.x + box.w/2
+    input.mouse_y = box.y + box.h/2
+    input.mouse_clicked = true
+    frame!()
+    input.mouse_clicked = false
+    @assert viewer.seed[1] > 2000 && viewer.failed
+    viewer.limits = TextBuffer.(("", "3000", "-100", "100"))
+    viewer.λ = 0f0
+    frame!()
+    @assert viewer.bounds == (2000.,3000.,-100.,100.) && !viewer.failed
+    viewer.limits = TextBuffer.(("-1e-60", "1e-60", "-1e-60", "1e-60"))
+    frame!()
+    @assert viewer.bounds[1] == -1e-60
     println("Strata CPU rendering, selection, visibility and bounds passed")
     return initial
 end

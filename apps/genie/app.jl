@@ -14,8 +14,7 @@ function trace(paths, color, width)
     return (; x, y, type="scatter", mode="lines", line=(; color, width))
 end
 
-function figure_for(cache, p)
-    s = layers!(cache, p)
+function figure_for(s, p)
     a,b,c,d = p.bounds
     data = Any[trace(s.field, "#89a7b6", 1.1), trace(s.dx, "#099384", 2),
                trace(s.dy, "#dc762b", 2), trace(s.orbit, "#3f48be", 2.6),
@@ -34,10 +33,11 @@ end
 @app Explorer begin
     @private memo = Cache()
     @in damping = 1.0
-    @in xmin = -3.0
-    @in xmax = 3.0
-    @in ymin = -4.0
-    @in ymax = 4.0
+    @private accepted = Portrait().bounds
+    @in xmin = "-3"
+    @in xmax = "3"
+    @in ymin = "-4"
+    @in ymax = "4"
     @in seed = [2.,0.]
     @in trajectory = true
     @in field = true
@@ -48,15 +48,26 @@ end
 
     @onchange isready, damping, xmin, xmax, ymin, ymax, seed, trajectory, field, nullclines, equal begin
         isready || return
-        if !(0 <= damping <= 5 && -20 <= xmin < xmax <= 20 && -20 <= ymin < ymax <= 20 &&
-             length(seed) == 2 && all(x -> abs(x) <= 20, seed))
-            message = "Use increasing limits between −20 and 20."
+        if !validseed(seed)
+            message = PhasePortraitApp.SEED_MESSAGE
             return
         end
-        message = ""
-        state = Portrait(; λ=damping, bounds=(xmin,xmax,ymin,ymax), seed=Tuple(seed),
+        0 <= damping <= 5 || return
+        limits = parsebounds((xmin, xmax, ymin, ymax))
+        if !isnothing(limits)
+            accepted = limits
+        end
+        state = Portrait(; λ=damping, bounds=accepted, seed=Tuple(seed),
                          trajectory, field, nullclines, equal)
-        figure = figure_for(memo, state)
+        paths = layers!(memo, state)
+        message = if isnothing(limits)
+            PhasePortraitApp.BOUNDS_MESSAGE
+        elseif trajectory_failed(state, paths)
+            PhasePortraitApp.SOLVE_MESSAGE
+        else
+            ""
+        end
+        figure = figure_for(paths, state)
     end
 end
 
