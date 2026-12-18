@@ -40,6 +40,14 @@ julia --project=apps/strata -e 'using Pkg; Pkg.instantiate()'
 julia --project=apps/strata apps/strata/app.jl
 ```
 
+On macOS, if the default OpenGL renderer prints a `GLD_TEXTURE_INDEX_2D`
+warning or graphics are missing, try the CPU renderer. This opens the same
+interactive window.
+
+```sh
+julia --project=apps/strata apps/strata/app.jl --backend=cpu
+```
+
 ## Using the portrait
 
 - In **Single trajectory**, each click replaces the starting point. In
@@ -65,7 +73,8 @@ julia --project=apps/strata apps/strata/app.jl
   default 19). The pink marker identifies the Van der Pol fixed point at
   (0, 0). Clearing trajectories leaves this marker in place.
 - Toggle the trajectories, direction arrows and nullclines independently.
-  The two nullclines mark where the respective velocity components vanish.
+  Dashed nullclines mark where the respective velocity components vanish.
+  Trajectories use solid lines.
 
 ## Numerical design
 
