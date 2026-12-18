@@ -42,24 +42,31 @@ julia --project=apps/strata apps/strata/app.jl
 
 ## Using the portrait
 
-- Click inside the plot to replace the starting point. The marker shows the
-  initial condition. Set **Final time** to a finite, positive number to
+- In **Single trajectory**, each click replaces the starting point. In
+  **Multiple trajectories**, each click adds an orbit. Returning to single
+  mode keeps the latest point. **Clear orbits** removes all starting points.
+- Type values directly or use the up/down arrows to change a limit or the
+  final time by one unit. Set **Final time** to a finite, positive number to
   integrate from zero to that time (default 24). Incomplete or invalid edits
   keep the last valid time.
-- Move λ from 0 to 5. At zero the trajectories are circles in equal units.
+- Set the λ slider limits (initially 0 and 5). Narrowing the range clamps λ
+  to the nearest endpoint if needed. At zero the trajectories are circles in equal units.
   At one, start near the origin and watch the orbit approach a limit cycle.
 - Enter finite axis limits in increasing order with a finite span. Invalid or
   incomplete edits leave the last valid view in place. Equal units preserves
   the limits and centers the plot within the available space.
 - If a trajectory overflows or exceeds the solver budget, the other layers
   remain available. Click a different point or change λ to retry.
-- Toggle the trajectory, direction arrows and nullclines independently.
+- **Grid density** sets the number of field samples per axis (5 to 41,
+  default 19). The pink marker identifies the Van der Pol fixed point at
+  (0, 0). Clearing trajectories leaves this marker in place.
+- Toggle the trajectories, direction arrows and nullclines independently.
   The two nullclines mark where the respective velocity components vanish.
 
 ## Numerical design
 
 `src/PhasePortraitApp.jl` defines the model, immutable view settings and a
-bounded per-viewer cache. The OrdinaryDiffEqTsit5 solver integrates with
+per-viewer cache for the current selection. The OrdinaryDiffEqTsit5 solver integrates with
 adaptive steps and samples the solution at evenly spaced times
 including the endpoint. The target spacing is 0.02 time units, with at most
 6,001 plotted points to keep long integrations responsive. The field
@@ -67,7 +74,8 @@ uses unit directions scaled to the viewport and skips equilibria. Contour.jl
 extracts the zero levels of both velocity components on a 202 × 202 grid.
 These curves are numerical approximations and may miss fine features.
 
-Changing the initial point or final time invalidates only the trajectory. Axis changes
+Adding a starting point reuses the other trajectories. Changing the final
+time recomputes all selected trajectories. Density affects only arrows. Axis changes
 invalidate the sampled field and nullclines. Changing λ invalidates all
 three. A hidden layer is computed only when requested again. Each frontend
 handles its own screen coordinates, input events and drawing.

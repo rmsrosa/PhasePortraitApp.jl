@@ -22,7 +22,7 @@ function smoke()
     input.mouse_y = box.y + box.h/4
     input.mouse_clicked = true
     selected = frame!()
-    @assert isapprox(collect(viewer.seed), [-1.5, 2.]; atol=1e-5)
+    @assert isapprox(collect(last(viewer.seeds)), [-1.5, 2.]; atol=1e-5)
     @assert selected != initial
     input.mouse_clicked = false
     viewer.time_input = TextBuffer("1.5")
@@ -35,11 +35,11 @@ function smoke()
     viewer.field = viewer.trajectory = viewer.nullclines = false
     @assert frame!() != selected
     viewer.equal = false
-    viewer.limits = TextBuffer.(("-5","3","-1","6"))
+    viewer.inputs[3:6] .= TextBuffer.(("-5","3","-1","6"))
     frame!()
     @assert viewer.bounds == (-5.,3.,-1.,6.)
     viewer.field = viewer.trajectory = viewer.nullclines = true
-    viewer.limits = TextBuffer.(("2000", "3000", "-100", "100"))
+    viewer.inputs[3:6] .= TextBuffer.(("2000", "3000", "-100", "100"))
     frame!()
     box = viewport(widget_rect(ui, CANVAS), viewer)
     input.mouse_x = box.x + box.w/2
@@ -47,14 +47,49 @@ function smoke()
     input.mouse_clicked = true
     frame!()
     input.mouse_clicked = false
-    @assert viewer.seed[1] > 2000 && viewer.failed
-    viewer.limits = TextBuffer.(("", "3000", "-100", "100"))
+    @assert last(viewer.seeds)[1] > 2000 && viewer.failed
+    viewer.inputs[3:6] .= TextBuffer.(("", "3000", "-100", "100"))
     viewer.λ = 0f0
     frame!()
     @assert viewer.bounds == (2000.,3000.,-100.,100.) && !viewer.failed
-    viewer.limits = TextBuffer.(("-1e-60", "1e-60", "-1e-60", "1e-60"))
+    viewer.inputs[3:6] .= TextBuffer.(("-1e-60", "1e-60", "-1e-60", "1e-60"))
     frame!()
     @assert viewer.bounds[1] == -1e-60
+    function click_widget(key)
+        rect = widget_rect(ui, widget_id(key))
+        @assert rect.w > 0 && rect.h > 0
+        input.mouse_x = rect.x + rect.w/2
+        input.mouse_y = rect.y + rect.h/2
+        input.mouse_clicked = true
+        frame!()
+        input.mouse_clicked = false
+        frame!()
+    end
+    viewer.inputs[3:6] .= TextBuffer.(("-3", "3", "-4", "4"))
+    frame!()
+    click_widget("limit2:1")
+    @assert viewer.λbounds == (0f0, 6f0)
+    click_widget("limit4:1")
+    @assert viewer.bounds[2] == 4
+    click_widget("final_time:-1")
+    @assert viewer.final_time == 23
+    click_widget("clear")
+    @assert isempty(viewer.seeds) && isempty(viewer.cache.orbit.value)
+    @assert !viewer.failed
+    viewer.mode = 2
+    box = viewport(widget_rect(ui, CANVAS), viewer)
+    input.mouse_y = box.y + box.h/2
+    for fraction in (0.25f0, 0.75f0)
+        input.mouse_x = box.x + box.w * fraction
+        input.mouse_clicked = true
+        frame!()
+        input.mouse_clicked = false
+        frame!()
+    end
+    @assert length(viewer.cache.orbit.value) == 2
+    viewer.mode = 1
+    frame!()
+    @assert length(viewer.cache.orbit.value) == 1
     println("Strata CPU rendering, selection, visibility and bounds passed")
     return initial
 end

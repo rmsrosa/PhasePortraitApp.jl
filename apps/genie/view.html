@@ -3,30 +3,35 @@
   <h1>Van der Pol oscillator</h1>
   <section>
     <aside>
-      <div>x′ = y<br>y′ = λ(1 − x²)y − x</div>
-      <h3><output>{{Number(damping).toFixed(2)}}</output><label for="lambda">Parameter λ</label></h3>
-      <input id="lambda" type="range" min="0" max="5" step="0.05" v-model.number="damping">
-      <label>Final time
-        <input type="number" step="any" :value="time_input" v-on:change="e => time_input = e.target.value">
-      </label>
-      <h3>Axis limits</h3>
-      <p v-for="axis in ['x','y']">{{axis}}
-        <input v-if="axis==='x'" id="xmin" aria-label="x minimum" type="number" step="any" :value="xmin" v-on:change="e => xmin = e.target.value">
-        <input v-else aria-label="y minimum" type="number" step="any" :value="ymin" v-on:change="e => ymin = e.target.value">
-        <input v-if="axis==='x'" aria-label="x maximum" type="number" step="any" :value="xmax" v-on:change="e => xmax = e.target.value">
-        <input v-else aria-label="y maximum" type="number" step="any" :value="ymax" v-on:change="e => ymax = e.target.value">
-      </p>
+      <div>x′ = y &nbsp; · &nbsp; y′ = λ(1 − x²)y − x</div>
+      <h3><output>{{Number(damping.toPrecision(5))}}</output><label for="lambda">Parameter λ</label></h3>
+      <input id="lambda" type="range" :min="slider_limits[0]" :max="slider_limits[1]" step="any" v-model.number="damping">
+      <div class="pairs">
+        <div>λ min<!--lmin--></div><div>λ max<!--lmax--></div>
+        <div>x min<!--xmin--></div><div>x max<!--xmax--></div>
+        <div>y min<!--ymin--></div><div>y max<!--ymax--></div>
+      </div>
       <div role="alert" style="color:#ac3923">{{message}}</div>
+      <h3><output>{{density}} × {{density}}</output><label for="density">Grid density</label></h3>
+      <input id="density" type="range" min="5" max="41" step="1" v-model.number="density">
       <label><input type="checkbox" id="equal" v-model="equal"> Equal units</label>
-      <h3>Layers</h3>
       <label><input id="trajectory" type="checkbox" v-model="trajectory"> <b style="color:#3f48be">Trajectory</b></label>
       <label><input id="field" type="checkbox" v-model="field"> Direction field</label>
       <label><input id="nullclines" type="checkbox" v-model="nullclines"> Nullclines
         <b style="color:#099384">x′</b> / <b style="color:#dc762b">y′</b></label>
+      <div class="mode">
+        <label><input type="radio" name="mode" :checked="!multiple"
+          v-on:change="multiple = false; starts = starts.slice(-2)"> Single trajectory</label>
+        <label><input type="radio" name="mode" :checked="multiple"
+          v-on:change="multiple = true"> Multiple trajectories</label>
+      </div>
+      <button class="clear" v-on:click="starts = []">Clear orbits</button>
+      <p>Start · {{starts.length ? starts.slice(-2).map(x => Number(x.toPrecision(4))).join(', ') : '—'}}</p>
+      <div class="time">Final time<!--time--></div>
     </aside>
     <article>
       <div id="chart"><!--chart--></div>
-      <footer>Click to set the initial point · ({{seed.map(x => x && 0.01 > Math.abs(x) ? x.toExponential(2) : x.toFixed(2)).join(', ')}})</footer>
+      <footer>Click to set a starting point · {{starts.length / 2}} selected · <b style="color:#bd315a">◆ Fixed point</b></footer>
     </article>
   </section>
 </main>
