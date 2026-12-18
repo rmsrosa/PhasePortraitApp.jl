@@ -4,7 +4,7 @@ using OrdinaryDiffEqTsit5: ODEProblem, Tsit5, solve, SciMLBase
 import Contour
 
 export Portrait, Cache, layers!, velocity, Point, Path
-export validbounds, validseed, parsebounds, trajectory_failed
+export validbounds, validseed, parsebounds, parse_final_time, trajectory_failed
 
 const Point = NTuple{2,Float64}
 const Path = Vector{Point}
@@ -13,6 +13,7 @@ const Bounds = NTuple{4,Float64}
 Base.@kwdef struct Portrait
     λ::Float64 = 1.0
     bounds::Bounds = (-3., 3., -4., 4.)
+    final_time::Float64 = 24.0
     seed::Point = (2., 0.)
     trajectory::Bool = true
     field::Bool = true
@@ -21,6 +22,7 @@ Base.@kwdef struct Portrait
 end
 
 const BOUNDS_MESSAGE = "Use finite, increasing limits with finite spans."
+const TIME_MESSAGE = "Final time must be finite and positive."
 const SEED_MESSAGE = "Choose a finite initial point."
 const SOLVE_MESSAGE = "Trajectory unavailable. Try another initial point or λ."
 
@@ -36,6 +38,13 @@ validseed(seed) = length(seed) == 2 && all(x -> x isa Real && isfinite(Float64(x
 function parsebounds(fields)
     limits = map(x -> tryparse(Float64, x), fields)
     return validbounds(limits) ? Tuple(limits) : nothing
+end
+
+valid_final_time(t) = t isa Real && isfinite(t) && t > 0
+
+function parse_final_time(text)
+    t = tryparse(Float64, text)
+    return valid_final_time(t) ? t : nothing
 end
 
 function velocity(x, y, λ)
@@ -70,12 +79,15 @@ end
 
 function integrate(p)
     budget = SolveBudget(p.λ, 0, 0)
-    problem = ODEProblem(oscillator!, collect(p.seed), (0., 24.), budget)
+    problem = ODEProblem(oscillator!, collect(p.seed), (0., p.final_time), budget)
     # Scale absolute tolerance down for very small orbits.
     magnitude = maximum(abs, p.seed)
     atol = iszero(magnitude) ? 1e-9 : clamp(1e-9 * magnitude, floatmin(Float64), 1e-9)
+    # Bound plot memory independently of the requested integration duration.
+    intervals = ceil(Int, clamp(p.final_time / 0.02, 1, 6000))
+    times = range(0., p.final_time; length=intervals + 1)
     sol = try
-        solve(problem, Tsit5(); saveat=0.02, abstol=atol, reltol=1e-7,
+        solve(problem, Tsit5(); saveat=times, abstol=atol, reltol=1e-7,
               maxiters=30_000)
     catch err
         err isa Union{IntegrationFailure,DomainError,OverflowError,InexactError} || rethrow()
@@ -86,7 +98,7 @@ function integrate(p)
     return Path[Point[Tuple(u) for u in sol.u]]
 end
 
-# A failed solve is cached like any other result until the seed or λ changes.
+# A failed solve is cached like any other result until the seed, λ or final time changes.
 trajectory_failed(p, layers) = p.trajectory && isempty(layers.orbit)
 
 function arrows(p)
@@ -127,10 +139,10 @@ mutable struct Slot{K,V}
 end
 
 struct Cache
-    orbit::Slot{Tuple{Float64,Point},Vector{Path}}
+    orbit::Slot{Tuple{Float64,Point,Float64},Vector{Path}}
     field::Slot{Tuple{Float64,Bounds},Vector{Path}}
     curves::Slot{Tuple{Float64,Bounds},NTuple{2,Vector{Path}}}
-    Cache() = new(Slot{Tuple{Float64,Point},Vector{Path}}(nothing, Path[]),
+    Cache() = new(Slot{Tuple{Float64,Point,Float64},Vector{Path}}(nothing, Path[]),
                   Slot{Tuple{Float64,Bounds},Vector{Path}}(nothing, Path[]),
                   Slot{Tuple{Float64,Bounds},NTuple{2,Vector{Path}}}(nothing, (Path[],Path[])))
 end
@@ -146,12 +158,13 @@ end
 """Return read-only paths in data coordinates. Use one cache per viewer."""
 function layers!(cache, p)
     validbounds(p.bounds) || throw(ArgumentError(BOUNDS_MESSAGE))
+    valid_final_time(p.final_time) || throw(ArgumentError(TIME_MESSAGE))
     validseed(p.seed) || throw(ArgumentError(SEED_MESSAGE))
     isfinite(p.λ) || throw(ArgumentError("Parameter must be finite"))
     key = (p.λ, p.bounds)
     field = p.field ? cached!(cache.field, key, arrows, p) : Path[]
     dx, dy = p.nullclines ? cached!(cache.curves, key, zerosets, p) : (Path[],Path[])
-    orbit = p.trajectory ? cached!(cache.orbit, (p.λ,p.seed), integrate, p) : Path[]
+    orbit = p.trajectory ? cached!(cache.orbit, (p.λ, p.seed, p.final_time), integrate, p) : Path[]
     return (; field, dx, dy, orbit)
 end
 

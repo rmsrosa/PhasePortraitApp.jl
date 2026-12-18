@@ -25,6 +25,13 @@ function smoke()
     @assert isapprox(collect(viewer.seed), [-1.5, 2.]; atol=1e-5)
     @assert selected != initial
     input.mouse_clicked = false
+    viewer.time_input = TextBuffer("1.5")
+    frame!()
+    @assert viewer.final_time == 1.5 && length(only(viewer.cache.orbit.value)) == 76
+    viewer.time_input = TextBuffer("")
+    frame!()
+    @assert viewer.final_time == 1.5
+    viewer.time_input = TextBuffer("24")
     viewer.field = viewer.trajectory = viewer.nullclines = false
     @assert frame!() != selected
     viewer.equal = false

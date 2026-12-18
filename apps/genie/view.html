@@ -6,6 +6,9 @@
       <div>x′ = y<br>y′ = λ(1 − x²)y − x</div>
       <h3><output>{{Number(damping).toFixed(2)}}</output><label for="lambda">Parameter λ</label></h3>
       <input id="lambda" type="range" min="0" max="5" step="0.05" v-model.number="damping">
+      <label>Final time
+        <input type="number" step="any" :value="time_input" v-on:change="e => time_input = e.target.value">
+      </label>
       <h3>Axis limits</h3>
       <p v-for="axis in ['x','y']">{{axis}}
         <input v-if="axis==='x'" id="xmin" aria-label="x minimum" type="number" step="any" :value="xmin" v-on:change="e => xmin = e.target.value">

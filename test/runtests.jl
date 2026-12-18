@@ -100,3 +100,26 @@ end
     @test_throws PhasePortraitApp.IntegrationFailure PhasePortraitApp.oscillator!(
         zeros(2), [1., 0.], budget, 0.)
 end
+
+@testset "Editable final time" begin
+    @test Portrait().final_time == 24.0
+    @test parse_final_time("2.5e1") == 25.
+    for text in ("", "1e", "-1", "0", "Inf", "NaN")
+        @test isnothing(parse_final_time(text))
+    end
+    cache = Cache()
+    for t in (-1., 0., NaN, Inf)
+        @test_throws ArgumentError layers!(cache, Portrait(final_time=t))
+    end
+    initial = layers!(cache, Portrait(λ=0.))
+    for t in (0.005, π/2, 30.125, 150.)
+        p = Portrait(λ=0., final_time=t)
+        s = layers!(cache, p)
+        @test s.field === initial.field && s.dy === initial.dy
+        @test s.orbit !== initial.orbit
+        @test layers!(cache, p).orbit === s.orbit
+        orbit = only(s.orbit)
+        @test 2 <= length(orbit) <= 6001
+        @test collect(last(orbit)) ≈ [2cos(t), -2sin(t)] atol=5e-5
+    end
+end
