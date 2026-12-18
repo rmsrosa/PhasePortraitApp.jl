@@ -1,7 +1,7 @@
 # PhasePortraitApp.jl
 
 Explore two-dimensional autonomous systems in a browser or a native Strata
-window. Both applications use the same Julia engine and start with the
+window. All versions use the same Julia engine and start with the
 Van der Pol oscillator.
 
 ```math
@@ -10,8 +10,11 @@ Van der Pol oscillator.
 
 ## Getting started
 
-Install [Juliaup](https://julialang.org/install/), then run these commands
-from the repository root. Julia 1.12 is the intended minimum. Use the
+For a quick start, open the [experimental WebAssembly app](https://rmsrosa.github.io/PhasePortraitApp.jl/)
+in a browser with WasmGC support. It runs locally without a Julia installation.
+
+For the full editor, install [Juliaup](https://julialang.org/install/), then run these
+commands from the repository root. Julia 1.12 is the intended minimum. Use the
 current stable release for development.
 
 ```sh
@@ -20,7 +23,7 @@ juliaup default release
 julia --project=. -e 'using Pkg; Pkg.instantiate(); Pkg.test()'
 ```
 
-Choose either frontend. Each environment resolves the core from this checkout.
+Choose Genie or native Strata. Each environment resolves the core from this checkout.
 The first launch may take several minutes to download and compile dependencies.
 
 ### Browser
@@ -51,12 +54,11 @@ julia --project=apps/strata apps/strata/app.jl --backend=cpu
 
 ### Experimental static browser build
 
-The experimental Van der Pol prototype runs locally in a WasmGC browser.
-It reuses the Strata view and needs no
-Julia server. The full equation editor is available in Genie and native Strata.
-After the first [GitHub Pages release](apps/wasm/README.md#github-pages),
-open [the prototype](https://rmsrosa.github.io/PhasePortraitApp.jl/) or
-[build it locally](apps/wasm/README.md).
+The [WebAssembly build](apps/wasm/README.md) reuses the Strata view. Choose a
+system from the menu and adjust its parameters. The axes and slider ranges
+are fixed in this build. The equation editor is available in Genie and native
+Strata. [GitHub Pages releases](apps/wasm/README.md#github-pages) are manual,
+so the published version can lag behind this checkout.
 
 ## Choosing or editing a system
 
@@ -64,8 +66,8 @@ Load the Van der Pol oscillator, damped pendulum, Duffing oscillator, Hopf
 normal form or linear saddle from the menu. Each example loads its own
 parameter defaults. The axes, starting points and integration time stay in place.
 
-Edit either right-hand side and press **Enter**, **Tab**, click outside the
-field or choose **Apply equations**. For example, try `y` and `-k*x-b*y`.
+In Genie or native Strata, edit either right-hand side and press **Enter** or
+**Tab**, click outside the field or choose **Apply equations**. For example, try `y` and `-k*x-b*y`.
 Two sliders appear for `k` and `b`. A name used in both equations gets one
 slider. New parameters start at 1 with limits −5 and 5. Editing a formula
 preserves values and limits for names still present. Scroll the controls to

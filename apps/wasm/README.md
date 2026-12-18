@@ -1,4 +1,4 @@
-# Static Van der Pol prototype
+# Static phase portrait prototype
 
 This is a separate Julia **build** environment. It follows the
 [Strata compilation guide](https://github.com/dustinthomas/Strata.jl/blob/31da1fa9aaf7c3b2869395fac8ca11629715ff15/docs/src/guides/wasm.md)
@@ -22,7 +22,7 @@ in the same tab. Reloading the page requires the assets again.
 
 ## GitHub Pages
 
-The experimental site targets <https://rmsrosa.github.io/PhasePortraitApp.jl/>.
+The published site is <https://rmsrosa.github.io/PhasePortraitApp.jl/>.
 The [Pages workflow](../../.github/workflows/pages.yml) builds the viewer
 and runs the numerical and Chromium tests on pull requests that affect it.
 Pull requests cannot deploy. Merging changes does not publish them.
@@ -55,8 +55,15 @@ python check_probes.py
 The smoke test serves only the built files under `/PhasePortraitApp.jl/`.
 It checks for requests outside that prefix and WebSockets, shuts down HTTP,
 takes the browser offline, exercises the canvas and collects trajectory samples.
-The native process only runs after the browser exits. The independent
-probes are exploratory. Unsupported entries leave diagnostics in
+The test selects all five systems from the Strata menu, changes each Duffing
+slider separately, and switches between systems with the same parameter
+values. It checks that multiple starting points survive a change of system.
+After the browser exits, native Julia recomputes the recorded trajectories
+using the same initial points, durations and parameters. The maximum absolute
+coordinate difference must be below 1e-8. The saddle case uses one time unit
+because its unstable coordinate grows exponentially.
+
+The independent probes are exploratory. Unsupported entries leave diagnostics in
 `probes/*.log`. Pass names such as `adaptive original` to compile a subset.
 
 ## Runtime parser test
@@ -79,10 +86,9 @@ With Julia 1.12.7 and WasmTarget 0.8.1 the standalone parser and evaluator
 compiled to 224,263 bytes. Chromium 156 passed 14 valid equation pairs and
 22 rejection cases. This size is for the standalone module only.
 
-This replaces the fixed-input polynomial experiment. Genie, native Strata
-and this probe use the same parser. The static Van der Pol app still has
-no equation input. Its solver adapter needs to handle general systems
-before the editor can be connected safely.
+This probe tests user-entered strings separately. The static viewer uses
+the same Julia parser when loading an example. It displays both equations
+read-only.
 
 ## Reproducing the upstream baseline
 
@@ -99,10 +105,15 @@ python /path/to/PhasePortraitApp.jl/apps/wasm/check_flux.py build/web/flux/flux.
 ## Design and scope
 
 The browser uses the desktop `viewer.jl` layout, layer controls, clipping,
-dashes, arrows, marker drawing and coordinate transforms. A smaller Strata
-panel replaces the native text editor for this experiment. It fixes the
-system to Van der Pol, the bounds to [−3, 3] × [−4, 4], and exposes sliders
-for λ (0–5) and duration (1–48). The canvas is 1100 × 800 logical pixels
+dashes, arrows, marker drawing and coordinate transforms. The Strata dropdown
+loads Van der Pol, the damped pendulum, Duffing, the Hopf normal form or
+the linear saddle from the shared `EXAMPLES` list. Changing systems restores
+the new example's parameter defaults and keeps the starting points, duration,
+grid and layer settings. The panel shows one slider per parameter, including
+three for Duffing and none for the saddle.
+
+The bounds are [−3, 3] × [−4, 4] and the duration slider spans 1–48.
+The canvas is 1100 × 800 logical pixels
 scaled by CSS. It uses the CPU renderer, so the host only transfers pointer
 events and copies RGBA pixels. There is no independent JavaScript plotter.
 
@@ -151,20 +162,18 @@ julia +1.12.7 -O0 --project=. probes.jl --adapted slot curves original
 The build stays outside `src/`. WasmTarget overlays specialize the parameter
 vector copy, the contour entry point, the clock and solver boundary. The
 prototype explicitly constructs a two-component in-place ODEProblem with the
-shared `oscillator!` and a scalar Van der Pol budget. It supplies a concrete
-copy for that budget and emits `(u[1], u[2])` instead of inferring the length
-of `Tuple(u)` from a vector. It keeps adaptive Tsit5, the same initial-scale
+shared `oscillator!`. Each solve budget carries the selected `PlanarSystem`
+with its current parameters. Copies of the budget share this read-only
+system and have independent counters. The adapter emits `(u[1], u[2])`
+instead of inferring the length of `Tuple(u)` from a vector. It keeps
+adaptive Tsit5, the same initial-scale
 absolute tolerance, relative tolerance 1e-7, save grid, 30,000-iteration cap
 and time budget. No fixed-step fallback is used.
 
-The solver adapter assumes Van der Pol and must **not** be enabled for
-custom equations. Before extending the target, consider moving point
-conversion, tolerances and the sampling grid into small typed shared helpers
-and introducing a concrete per-system budget. That would avoid keeping the
-solve configuration synchronized in two files. Agree on these engine changes
-before implementing them. A full editor still needs
-text input, focus and keyboard handling, and a glyph policy for user-defined
-parameter names. The experimental Pages build uses CPU rendering.
+The solver settings are still duplicated in the adapter. Any future change
+to the native integration settings should be checked against this build.
+A full editor still needs text input, focus and keyboard handling, and a
+glyph policy for user-defined parameter names. The experimental Pages build uses CPU rendering.
 Broader browser testing and a CPU versus WebGL2 comparison remain open.
 
 ## Original prototype measurements

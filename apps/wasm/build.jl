@@ -8,17 +8,30 @@ const SHIMS = joinpath(pkgdir(Strata), "examples/web/element_viewer/src/shims")
 include(joinpath(SHIMS, "fonts.jl"))
 include(joinpath(SHIMS, "sysinfo.jl"))
 
+const EXAMPLE_NAMES = [example.name for example in EXAMPLES]
+
 function browser_controls!(ui, v)
-    begin_panel!(ui, "Van der Pol oscillator"; width=344f0, gap=8f0, padding=Edges(12f0))
-    ui_label!(ui, "x' = y")
-    ui_label!(ui, "y' = λ(1 - x²)y - x")
-    λ = ui_slider!(ui, widget_id("lambda"), "λ", Float32(v.settings[1].value),
-                   0f0, 5f0; width=260f0)
-    v.settings[1] = Parameter("λ", λ, 0, 5)
+    begin_panel!(ui, "Planar system"; width=344f0, gap=5f0, padding=Edges(12f0))
+    # The native selector reserves the first entry for custom equations.
+    current = v.selection - Int32(1)
+    selected = ui_dropdown!(ui, widget_id("examples"), current, EXAMPLE_NAMES; width=272f0)
+    if selected != current
+        load_example!(v, EXAMPLES[selected])
+        v.selection = selected + Int32(1)
+    end
+    ui_label!(ui, "x' = " * v.system.rhs[1])
+    ui_label!(ui, "y' = " * v.system.rhs[2])
+    for (i, p) in enumerate(v.settings)
+        value = ui_slider!(ui, widget_id("parameter$i"), p.name, Float32(p.value),
+                           Float32(p.lo), Float32(p.hi); width=260f0)
+        if value != Float32(p.value)
+            v.settings[i] = Parameter(p.name, value, p.lo, p.hi)
+        end
+    end
     layer_controls!(ui, v)
     v.final_time = Float64(ui_slider!(ui, widget_id("time"), "Final time",
         Float32(v.final_time), 1f0, 48f0; width=260f0))
-    v.failed && ui_label!(ui, "Trajectory unavailable."; color=COLORS[3])
+    v.trajectory && v.failed && ui_label!(ui, "Trajectory unavailable."; color=COLORS[3])
     end_container!(ui)
 end
 
@@ -64,14 +77,25 @@ function samples(b::Browser)
     return Int32(length(path))
 end
 
-damping(b::Browser) = Float64(b.viewer.settings[1].value)
+example_index(b::Browser) = b.viewer.selection - Int32(1)
+
+function parameters(b::Browser)
+    settings = b.viewer.settings
+    reserve(Int32(8length(settings)))
+    for (i, p) in enumerate(settings)
+        WasmTarget.linear_mem_store_f64!(Int32(8(i-1)), p.value)
+    end
+    return Int32(length(settings))
+end
+
 mkpath(OUT)
 println("Baking atlas")
 flush(stdout)
 write(joinpath(OUT, "atlas.bin"), encode_glass_atlas(bake_glass_atlas(joinpath(@__DIR__, "../strata"))))
 const E = WasmTarget.Entry
 entries = [E(reserve, (Int32,)), E(start, (Int32,)),
-           E(frame, (Browser, Float32, Float32, Int32)), E(samples, (Browser,)), E(damping, (Browser,))]
+           E(frame, (Browser, Float32, Float32, Int32)),
+           E(samples, (Browser,)), E(example_index, (Browser,)), E(parameters, (Browser,))]
 println("Compiling")
 flush(stdout)
 @time bytes = WasmTarget.compile(entries; config=WasmTarget.Config(host_modules=["clock"]))
