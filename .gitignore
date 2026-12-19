@@ -31,3 +31,6 @@ Manifest.toml
 
 #
 .theme
+
+# Shared browser smoke tests
+/apps/__pycache__/

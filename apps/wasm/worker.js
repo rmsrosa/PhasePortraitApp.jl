@@ -7,6 +7,9 @@ const editor = {
   panel(top, height, overlays, xmin, xmax, ymin, ymax, time) {
     panel = {top, height, overlays, bounds:[xmin, xmax, ymin, ymax], time, fields:[]};
   },
+  plot(x, y, width, height) {
+    panel.plot = {x, y, width, height};
+  },
   field(slot, x, y, w, h, labelSize, valueSize) {
     const bytes = new Uint8Array(ex.memory.buffer, 0, labelSize + valueSize);
     const label = decoder.decode(bytes.subarray(0, labelSize));
@@ -48,6 +51,7 @@ onmessage = async ({data}) => {
       new Uint8Array(ex.memory.buffer).set(bytes);
       ex.edit(state, data.slot, bytes.length);
     }
+    if (data.view) ex.navigate(state, ...data.view);
     const orbits = ex.frame(state, data.x ?? -1, data.y ?? -1, data.flags ?? 0,
                             data.wheel ?? 0, data.panelHeight);
     panel.frameHeight = data.panelHeight;

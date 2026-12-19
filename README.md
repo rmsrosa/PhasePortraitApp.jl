@@ -98,6 +98,20 @@ by first appearance across the two fields.
   nesting to 64 levels. Incomplete expressions and unsupported syntax keep
   the last valid portrait.
 
+## Navigating the plot
+
+Pinch with two fingers to zoom in or out. Move them together to pan.
+You can combine both gestures. The point under the midpoint follows your
+fingers on a touchscreen. Trackpad zoom follows the pointer. The four axis
+limits update together, and the selected orbits stay in place in model
+coordinates. A single tap or click still sets a starting point.
+
+On a trackpad, keep the pointer over the axes. Two-finger scrolling pans
+the plot. If your browser or desktop driver does not report pinches, use
+**Ctrl + scroll** to zoom. Native Strata reads contacts through SDL2, so
+pinch support depends on the device and driver. The number fields remain
+available for exact limits. Scrolling over the controls moves the form.
+
 ## Using the portrait
 
 - In **Single trajectory**, each click replaces the starting point. In

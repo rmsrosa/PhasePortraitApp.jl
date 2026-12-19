@@ -7,8 +7,11 @@ valid portrait.
 
 In a tall window the plot appears above the controls. In a wide window
 the controls appear on the left. Rotate the device or resize the window to
-switch layouts. Tap the plot to set a starting point. Swipe vertically to
-scroll the controls, or drag a slider horizontally to change its value.
+switch layouts. Tap the plot to set a starting point. Pinch to zoom and
+move both fingers together to pan. Trackpad scrolling pans, and Ctrl +
+scroll also zooms around the pointer. The axis fields reflect the new view.
+Swipe vertically to scroll the controls, or drag a slider horizontally
+to change its value.
 You can edit each parameter range, both axes and the final integration time
 or use the adjacent arrows to step by one. See the [equation syntax](../../README.md#equation-syntax).
 
@@ -75,7 +78,9 @@ values. It also edits custom equations, checks parameter discovery and
 reordering, tries invalid input, scrolls the panel and exercises the stepper
 buttons. Multiple starting points must survive a change of system.
 Mobile viewport checks cover touch coordinates, field alignment, rotating
-with an unfinished edit, and reaching the final time on a small screen.
+with an unfinished edit, and reaching the final time on a small screen. The browser tests exercise
+trackpad wheel events and a two-contact pinch with translation. They check
+all four axis limits and verify that navigation reuses the cached orbit.
 After the browser exits, native Julia recomputes the recorded trajectories
 using the same initial points, durations and parameters. The maximum absolute
 coordinate difference must be below 1e-8. The saddle case uses one time unit

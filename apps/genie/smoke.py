@@ -1,12 +1,17 @@
 """Run against a local Genie server with Playwright and Chromium installed."""
 import os
+import sys
+from pathlib import Path
 
 from playwright.sync_api import sync_playwright
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from gesture_smoke import check_gestures
 
 
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=os.getenv("CHROMIUM"))
-    page = browser.new_page()
+    page = browser.new_page(has_touch=True)
     page.set_default_timeout(120_000)
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
@@ -122,6 +127,25 @@ with sync_playwright() as playwright:
     page.select_option("#examples", "5")
     page.wait_for_function("!document.querySelector('.parameter')")
     check("g.data.at(-1).x[0] === 0")
+    page.select_option("#examples", "1")
+    page.locator("#lambda").wait_for()
+    page.locator("#equal").check()
+    page.locator("#trajectory").check()
+    check("g.data.at(-2).x.length === 1 && g.layout.yaxis.scaleanchor === 'x'")
+    page.get_by_role("button", name="Clear orbits").click()
+    page.get_by_label("Multiple trajectories").check()
+    check("!g.data.at(-2).x.length && g.layout.yaxis.scaleanchor === 'x'")
+    plot.scroll_into_view_if_needed()
+    box = plot.bounding_box()
+    page.touchscreen.tap(box["x"]+box["width"]/2, box["y"]+box["height"]/2)
+    check("g.data.at(-2).x.length === 1 && Math.abs(g.data.at(-2).x[0]) < 0.05")
+    seed = plot.evaluate("el => el.closest('.js-plotly-plot').data.at(-2).x")
+
+    check_gestures(page, plot, plot.bounding_box(), """() => {
+        const g = document.querySelector('.js-plotly-plot')
+        return [...g._fullLayout.xaxis.range, ...g._fullLayout.yaxis.range]
+    }""")
+    assert plot.evaluate("el => el.closest('.js-plotly-plot').data.at(-2).x") == seed
     assert not errors, errors
     browser.close()
     print("Web interactions passed")

@@ -1,6 +1,7 @@
 using Strata
 using PhasePortraitApp
 include("../orbits.jl")
+include("../navigation.jl")
 
 const CANVAS = widget_id("portrait")
 const COLORS = (rgba(101,134,154), rgba(54,211,177), rgba(252,167,85))
@@ -28,6 +29,16 @@ Base.@kwdef mutable struct Viewer
     nullclines::Bool = true
     equal::Bool = true
     failed::Bool = false
+end
+
+function navigate!(v, scale, dx, dy)
+    limits = viewbounds(v.bounds, scale, dx, dy)
+    isnothing(limits) && return
+    v.bounds = limits
+    for i in eachindex(limits)
+        v.inputs[i] = TextBuffer(string(limits[i]))
+    end
+    return nothing
 end
 
 const MODES = ["Single trajectory", "Multiple trajectories"]
