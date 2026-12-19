@@ -51,8 +51,8 @@ function publish_field(ui, id, slot, label, buffer)
           Int32(slot), r.x, r.y, r.w, r.h, n, buffer.len)
 end
 
-navigate(b::Browser, scale::Float64, dx::Float64, dy::Float64) =
-    navigate!(b.viewer, scale, dx, dy)
+navigate(b::Browser, kx::Float64, ky::Float64, dx::Float64, dy::Float64) =
+    navigate!(b.viewer, kx, ky, dx, dy)
 
 function publish_fields(b)
     ui, v = b.ui, b.viewer
