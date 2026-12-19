@@ -171,7 +171,7 @@ function layer_controls!(ui, v)
     v.density = round(Int, ui_slider!(ui, widget_id("density"), "Grid density",
         Float32(v.density), Float32(first(DENSITIES)), Float32(last(DENSITIES));
         width=260f0, is_int=true))
-    v.equal = ui_toggle!(ui, widget_id("units"), "Equal units", v.equal)
+    v.equal = ui_toggle!(ui, widget_id("units"), "Equal x and y units", v.equal)
     v.trajectory = ui_toggle!(ui, widget_id("orbit"), "Trajectory", v.trajectory)
     v.field = ui_toggle!(ui, widget_id("field"), "Direction field", v.field)
     v.nullclines = ui_toggle!(ui, widget_id("zeros"), "Nullclines", v.nullclines)

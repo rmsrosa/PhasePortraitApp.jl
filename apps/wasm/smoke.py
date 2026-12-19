@@ -300,7 +300,7 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     def disable_equal():
         resize(1100, 800)
         scroll(-2000)
-        page.mouse.click(34, 505)  # Equal units
+        page.mouse.click(34, 505)  # Equal x and y units
         idle()
         resize(390, 844)
 

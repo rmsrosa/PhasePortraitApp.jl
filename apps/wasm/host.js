@@ -61,7 +61,7 @@ worker.onmessage = ({data}) => {
   context.putImageData(frame, -sidebar.width, 0);
   if (plot?.equal !== data.panel.plot.equal) {
     document.querySelector('#zoom-hint').textContent = data.panel.plot.equal
-      ? 'Turn off Equal units for directional zoom'
+      ? 'Turn off Equal x and y units for directional zoom'
       : 'Hold X or Y while pinching · Option/Alt + scroll to zoom by direction';
   }
   plot = data.panel.plot;
