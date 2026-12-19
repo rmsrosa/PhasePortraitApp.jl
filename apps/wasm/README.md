@@ -9,8 +9,9 @@ In a tall window the plot appears above the controls. In a wide window
 the controls appear on the left. Rotate the device or resize the window to
 switch layouts. Tap the plot to set a starting point. Pinch to zoom and
 move both fingers together to pan. Pinch horizontally to zoom x, vertically
-to zoom y, or diagonally to zoom both. Unequal zoom switches off **Equal
-units**. Trackpad scrolling pans, and Ctrl + scroll zooms around the pointer.
+to zoom y, or diagonally to zoom both. With **Equal units** on, the plot resizes
+to keep the same pixels per unit on both axes. Trackpad scrolling pans, and
+Ctrl + scroll zooms around the pointer.
 See [Navigating the plot](../../README.md#navigating-the-plot) for trackpad
 shortcuts when the browser reports only a zoom factor.
 Swipe vertically to scroll the controls, or drag a slider horizontally

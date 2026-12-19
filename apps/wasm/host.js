@@ -199,8 +199,6 @@ function plotRect() {
 
 bindPlotGestures(canvas, plotRect, view => {
   if (fields.contains(document.activeElement)) document.activeElement.blur();
-  // A directional pinch may have switched off the Equal units toggle.
-  if (view[0] !== view[1]) settling = 10;
   const last = actions.at(-1);
   if (last?.view) last.view = composeViews(last.view, view);
   else enqueue({view});

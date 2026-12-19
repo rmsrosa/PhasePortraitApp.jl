@@ -109,10 +109,14 @@ the movement controls which intervals change.
   direction of motion gets the full zoom. The other axis gets a fraction
   of the logarithmic zoom based on the angle.
 
-Unequal zoom factors turn off **Equal units** so both intervals can change
-independently. Turn it back on at any time. You can pan and zoom together.
-The four axis fields update together, and the selected orbits stay in
-place in model coordinates. A single tap or click still sets a starting point.
+**Equal units** controls the display. When enabled, one unit on either axis
+occupies the same number of pixels. Changing just one interval can make the
+plot narrower or shorter. Turn it off to stretch the plot to fill the panel.
+Gestures preserve this setting.
+
+You can pan and zoom together. The four axis fields update together, and
+the selected orbits stay in place in model coordinates.
+A single tap or click still sets a starting point.
 
 On a trackpad, keep the pointer over the plot. Two-finger scrolling pans.
 Some browsers report only the amount of zoom, so a trackpad pinch zooms

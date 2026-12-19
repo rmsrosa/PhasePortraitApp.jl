@@ -73,7 +73,7 @@ function bindPlotGestures(element, plotRect, navigate, tap) {
     if (!next) {
       pinch = null;
     } else if (!pinch) {
-      // Keep the same reference rectangle if equal units switches off.
+      // Keep the same reference rectangle as equal units resizes the plot.
       const rect = plotRect();
       if (rect) pinch = {start:next, rect, center:point(next.center, rect), sx:1, sy:1};
     } else if (e.type === 'touchmove') {

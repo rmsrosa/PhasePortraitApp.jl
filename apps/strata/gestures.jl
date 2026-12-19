@@ -117,8 +117,8 @@ function navigate_input!(nav, v, box, input, fingers)
         nav.rect = box
         nav.scales = (1.0, 1.0)
     else
-        # Use one reference rectangle throughout the pinch. Switching out
-        # of equal units can otherwise move the anchor on the next frame.
+        # Use one reference rectangle throughout the pinch. Adjusting
+        # the plot for equal units can otherwise move the anchor on the next frame.
         r = nav.rect
         sx, sy = pinch_scales(nav.start, f)
         kx, ky = sx/nav.scales[1], sy/nav.scales[2]

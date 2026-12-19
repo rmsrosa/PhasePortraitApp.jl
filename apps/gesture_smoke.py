@@ -49,8 +49,8 @@ def check_gestures(page, target, rect, bounds_js):
     wheel(0, 100*math.log(2), True)
     expect([-3, 3, -4, 4])
 
-    # An axis-specific zoom unlinks Equal units. Read the new plot rectangle
-    # before the next gesture, since it may now occupy a larger area.
+    # Equal units changes the plot rectangle when just one interval changes.
+    # Read the current rectangle before the next gesture.
     bounds = [-3, 3, -4, 4]
 
     def anchor():
@@ -69,6 +69,12 @@ def check_gestures(page, target, rect, bounds_js):
         c += h*(v - ky*(v - dy/height))
         bounds[:] = [a, a + w*kx, c, c + h*ky]
         expect(bounds)
+        # The two scales must still agree, up to CSS pixel rounding.
+        width_px, height_px = target.evaluate("""el => {
+            const r = el.plotRect || el.getBoundingClientRect()
+            return [r.width, r.height]
+        }""")
+        assert math.isclose(width_px/(w*kx), height_px/(h*ky), rel_tol=0.01)
 
     if page.context.browser.browser_type.name == "chromium":
         session = page.context.new_cdp_session(page)

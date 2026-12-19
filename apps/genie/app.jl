@@ -137,9 +137,6 @@ end
             _, kx, ky, dx, dy = view_request
             bounds = viewbounds(accepted, kx, ky, dx, dy)
             if !isnothing(bounds)
-                if equal && kx != ky
-                    equal = false
-                end
                 axis_inputs = string.(collect(bounds))
             end
             view_ack += 1

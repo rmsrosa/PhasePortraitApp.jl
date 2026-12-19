@@ -74,10 +74,10 @@ function smoke()
     end
     @assert viewer.bounds == Portrait().bounds
     # The scale on the weaker axis interpolates with the angle of motion.
-    for direct in (true, false)
+    for direct in (true, false), equal in (true, false)
         for (vx, vy, kx, ky) in ((30, 0, 0.5, 1.0), (0, 30, 1.0, 0.5),
                                   (30, 30, 0.5, 0.5), (30, -30/sqrt(3), 0.5, sqrt(0.5)))
-            viewer.equal = true
+            viewer.equal = equal
             initial_pair = Contacts(2, direct, 2, x, y, vx, vy)
             spread = Contacts(2, direct, 2, x, y, 2vx, 2vy)
             for f in (initial_pair, spread)
@@ -85,7 +85,11 @@ function smoke()
             end
             a, b, c, d = viewer.bounds
             @assert b-a ≈ 6kx && d-c ≈ 8ky
-            @assert viewer.equal == (kx == ky)
+            @assert viewer.equal == equal
+            area = viewport(widget_rect(ui, CANVAS), viewer)
+            if equal
+                @assert isapprox(area.w / (b-a), area.h / (d-c); rtol=1e-6)
+            end
             @assert cursor_point(box, viewer.bounds, input) == (-1.5, 2.)
             @assert parsebounds(map(text_buffer_string, viewer.inputs)) == viewer.bounds
             for f in (initial_pair, nothing)
