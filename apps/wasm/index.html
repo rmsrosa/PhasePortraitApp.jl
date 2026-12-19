@@ -19,6 +19,7 @@
     #portrait { width:var(--plot) }
   }
   canvas { display:block; width:100%; height:auto; touch-action:pinch-zoom }
+  #portrait canvas { touch-action:none }
   #controls canvas { height:100% }
   #fields { position:absolute; inset:0; pointer-events:none; overflow:clip }
   input { position:absolute; box-sizing:border-box; pointer-events:auto; padding:0 2.14cqw;
@@ -43,5 +44,6 @@
   </section>
 </main>
 <div id="status" role="status">Loading the Strata phase portrait…</div>
+<script src="./gestures.js"></script>
 <script type="module" src="./host.js"></script>
 </html>

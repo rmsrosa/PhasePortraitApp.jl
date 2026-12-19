@@ -1,6 +1,7 @@
 using Genie, Stipple, Stipple.ReactiveTools, StipplePlotly
 using PhasePortraitApp
 include("../orbits.jl")
+include("../navigation.jl")
 
 const ORBIT_COLORS = ("#3f48be", "#50751b", "#883db6", "#0875a8", "#87532f")
 
@@ -70,10 +71,9 @@ end
     @private accepted = Portrait().bounds
     @private duration = Portrait().final_time
     @in time_input = string(Portrait().final_time)
-    @in xmin = "-3"
-    @in xmax = "3"
-    @in ymin = "-4"
-    @in ymax = "4"
+    @in axis_inputs = ["-3", "3", "-4", "4"]
+    @in view_request = Float64[]
+    @out view_ack = 0
     @in starts = [2.,0.]
     @in multiple = false
     @in density = Portrait().density
@@ -131,7 +131,18 @@ end
         revision += 1
     end
 
-    @onchange isready, revision, time_input, xmin, xmax, ymin, ymax, starts, density, trajectory, field, nullclines, equal begin
+    # Commit all four limits together so intermediate ranges never redraw.
+    @onchange view_request begin
+        if length(view_request) == 4
+            bounds = viewbounds(accepted, view_request[2], view_request[3], view_request[4])
+            if !isnothing(bounds)
+                axis_inputs = string.(collect(bounds))
+            end
+            view_ack += 1
+        end
+    end
+
+    @onchange isready, revision, time_input, axis_inputs, starts, density, trajectory, field, nullclines, equal begin
         isready || return
         if !iseven(length(starts)) || !all(isfinite, starts)
             message = PhasePortraitApp.SEED_MESSAGE
@@ -139,7 +150,7 @@ end
         end
         seeds = Point[(starts[i], starts[i+1]) for i in 1:2:length(starts)]
         density in DENSITIES || return
-        limits = parsebounds((xmin, xmax, ymin, ymax))
+        limits = parsebounds(axis_inputs)
         if !isnothing(limits)
             accepted = limits
         end
@@ -191,10 +202,36 @@ function coordinates(e) {
   if (u>=0 && u<=x._length && v>=0 && v<=y._length)
     return [x.p2d(u), y.p2d(v)]
 }
-chart.addEventListener('click', e => {
+const selectSeed = e => {
   const point = coordinates(e)
   if (point) this.starts = [...(this.multiple ? this.starts : []), ...point]
-})
+}
+// Plotly can synthesize a second click on devices with touch and a mouse.
+chart.addEventListener('pointerdown', e => {
+  if (e.pointerType !== 'touch' && e.isPrimary && e.button === 0) selectSeed(e)
+}, true)
+const plotRect = () => chart.querySelector('.nsewdrag')?.getBoundingClientRect()
+// Plotly.react carries the old scaleanchor input ranges across figures.
+// Recompute them from the new limits instead of expanding the zoomed axes.
+this.$watch('figure', () => {
+  const layout = chart.querySelector('.js-plotly-plot')?._fullLayout
+  if (!layout) return
+  delete layout.xaxis._inputRange
+  delete layout.yaxis._inputRange
+}, {flush:'sync'})
+// Keep a single request in flight across the Stipple connection.
+let pending = null, busy = false, sequence = 0
+const sendView = () => {
+  if (busy || !pending) return
+  busy = true
+  this.view_request = [++sequence, ...pending]
+  pending = null
+}
+this.$watch('view_ack', () => { busy = false; sendView() })
+bindPlotGestures(chart, plotRect, view => {
+  pending = pending ? composeViews(pending, view) : view
+  sendView()
+}, selectSeed)
 document.addEventListener('pointermove', e => {
   const point = coordinates(e)
   cursor.textContent = point ? point.map(x => Number(x.toPrecision(4))).join(', ') : ' , '
@@ -202,14 +239,16 @@ document.addEventListener('pointermove', e => {
 document.addEventListener('pointerleave', () => { cursor.textContent = ' , ' })
 """
 
-function number_box(key, label)
+function number_box(key, label, index=nothing)
+    value = isnothing(index) ? key : "axis_inputs[$index]"
+    assign(expr) = isnothing(index) ? "$key = $expr" : "axis_inputs = axis_inputs.with($index, $expr)"
     return """
     <div class="number-box">
-      <input id="$key" aria-label="$label" type="number" step="any" :value="$key"
-             v-on:change="e => $key = e.target.value">
+      <input id="$key" aria-label="$label" type="number" step="any" :value="$value"
+             v-on:change="e => $(assign("e.target.value"))">
       <div class="steppers">
-        <button aria-label="Increase $label" v-on:click="$key = String(Number($key) + 1)">▲</button>
-        <button aria-label="Decrease $label" v-on:click="$key = String(Number($key) - 1)">▼</button>
+        <button aria-label="Increase $label" v-on:click="$(assign("String(Number($value) + 1)"))">▲</button>
+        <button aria-label="Decrease $label" v-on:click="$(assign("String(Number($value) - 1)"))">▼</button>
       </div>
     </div>
     """
@@ -219,10 +258,9 @@ function ui()
     chart = plotly(:figure; frames=nothing, config=Symbol("{displayModeBar:false,responsive:true}"),
                    style="height:100%;width:100%")
     html = replace(read(joinpath(@__DIR__, "view.html"), String), "<!--chart-->"=>chart)
-    for (key, name) in (("x", "x"), ("y", "y"))
-        for (side, label) in (("min", "minimum"), ("max", "maximum"))
-            html = replace(html, "<!--$key$side-->" => number_box(key * side, "$name $label"))
-        end
+    for (i, (key, label)) in enumerate((("xmin", "x minimum"), ("xmax", "x maximum"),
+                                        ("ymin", "y minimum"), ("ymax", "y maximum")))
+        html = replace(html, "<!--$key-->" => number_box(key, label, i - 1))
     end
     return replace(html, "<!--time-->" => number_box("time_input", "Final time"))
 end
@@ -230,7 +268,8 @@ end
 const page_layout = DEFAULT_LAYOUT(;
     title="Phase portrait explorer", include_themes=false, footer="",
     meta=Dict("viewport"=>"width=device-width, initial-scale=1"),
-    head_content=["<link rel='icon' href='data:,'><style>" *
+    head_content=["<script>" * read(joinpath(@__DIR__, "../gestures.js"), String) * "</script>",
+                  "<link rel='icon' href='data:,'><style>" *
                  read(joinpath(@__DIR__, "style.css"), String) * "</style>"])
 @page("/", ui, model=Explorer, layout=page_layout)
 Genie.up(parse(Int, get(ENV, "PORT", "3000")), get(ENV,"HOST","127.0.0.1"); async=false)

@@ -3,6 +3,7 @@ import functools
 import http.server
 import math
 import os
+import sys
 import shutil
 import statistics
 import subprocess
@@ -11,6 +12,9 @@ import threading
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from gesture_smoke import check_gestures
 
 root = Path(__file__).resolve().parent
 with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
@@ -288,6 +292,15 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     resize(1100, 800)
     assert canvas.evaluate("c => c.duration") == 0.5
     assert read()[:2] == mobile[:2]
+    resize(390, 844)
+    cached = read()
+    before = canvas.evaluate("c => c.measurements.length")
+    rect = canvas.evaluate("c => ({...c.plotRect, x:c.plotRect.left, y:c.plotRect.top})")
+    check_gestures(page, canvas, rect, "() => document.querySelector('#portrait canvas').bounds")
+    idle()
+    assert read() == cached
+    assert canvas.get_attribute("data-orbits") == "1"
+    assert canvas.evaluate("(c,i) => c.measurements.slice(i).every(m => !m.clockReads)", before)
     assert not errors, errors
     browser.close()
 

@@ -51,11 +51,17 @@ function publish_field(ui, id, slot, label, buffer)
           Int32(slot), r.x, r.y, r.w, r.h, n, buffer.len)
 end
 
+navigate(b::Browser, scale::Float64, dx::Float64, dy::Float64) =
+    navigate!(b.viewer, scale, dx, dy)
+
 function publish_fields(b)
     ui, v = b.ui, b.viewer
     clip = widget_rect(ui, widget_id("controls"))
     ccall((:panel, "editor"), Cvoid, (Float32, Float32, Int32, Float64, Float64, Float64, Float64, Float64),
           clip.y, clip.h, ui.overlays.count, v.bounds[1], v.bounds[2], v.bounds[3], v.bounds[4], v.final_time)
+    box = viewport(widget_rect(ui, CANVAS), v)
+    ccall((:plot, "editor"), Cvoid, (Float32, Float32, Float32, Float32),
+          box.x, box.y, box.w, box.h)
     publish_field(ui, RHS_IDS[1], 1, "x derivative", v.equations[1])
     publish_field(ui, RHS_IDS[2], 2, "y derivative", v.equations[2])
     for (i, p) in enumerate(v.settings)

@@ -8,6 +8,7 @@ const status = document.querySelector('#status');
 const worker = new Worker('./worker.js');
 const started = performance.now();
 const actions = [];
+let plot;
 let busy = true;
 let frames = 0;
 // The native loop advances toggle animations every frame. Finish those
@@ -58,6 +59,7 @@ worker.onmessage = ({data}) => {
   if (sidebar.height !== data.panel.frameHeight) sidebar.height = data.panel.frameHeight;
   panelContext.putImageData(frame, 0, 0);
   context.putImageData(frame, -sidebar.width, 0);
+  plot = data.panel.plot;
   syncInputs(data.panel);
   if (!frames) canvas.dataset.startup = performance.now() - started;
   status.hidden = true;
@@ -68,6 +70,7 @@ worker.onmessage = ({data}) => {
     canvas.dataset.example = data.example;
     canvas.parameters = data.parameters;
     canvas.bounds = data.panel.bounds;
+    canvas.plotRect = plotRect();
     canvas.duration = data.panel.time;
     canvas.samples = data.samples;
     canvas.measurements ??= [];
@@ -172,8 +175,7 @@ fields.addEventListener('touchmove', e => {
   fieldTouch = point;
 }, {passive:false});
 
-function position(e) {
-  const target = e.currentTarget;
+function position(e, target=e.currentTarget) {
   const r = target.getBoundingClientRect();
   return {
     x:(e.clientX-r.left)*target.width/r.width + (target === canvas ? sidebar.width : 0),
@@ -187,6 +189,25 @@ function pointer(point, flags, move=false) {
   enqueue({...point, flags, move});
 }
 
+function plotRect() {
+  if (!plot || fields.hidden) return null;
+  const r = canvas.getBoundingClientRect();
+  const scale = r.width / canvas.width;
+  return {left:r.left + (plot.x-sidebar.width)*scale, top:r.top + plot.y*scale,
+          width:plot.width*scale, height:plot.height*scale};
+}
+
+bindPlotGestures(canvas, plotRect, view => {
+  if (fields.contains(document.activeElement)) document.activeElement.blur();
+  const last = actions.at(-1);
+  if (last?.view) last.view = composeViews(last.view, view);
+  else enqueue({view});
+}, e => {
+  const point = position(e, canvas);
+  pointer(point, 3);
+  pointer(point, 0);
+});
+
 // Wait for the gesture direction before operating a control. A vertical
 // swipe scrolls even when it starts over a slider or a toggle.
 let touch;
@@ -194,6 +215,7 @@ for (const target of [sidebar, canvas]) {
   target.onpointerdown = e => {
     if (!e.isPrimary || e.button !== 0) return;
     if (fields.contains(document.activeElement)) document.activeElement.blur();
+    if (target === canvas && e.pointerType === 'touch') return;
     target.setPointerCapture(e.pointerId);
     const point = position(e);
     if (target === sidebar && e.pointerType === 'touch' && point.x < 330) {
@@ -203,7 +225,7 @@ for (const target of [sidebar, canvas]) {
     }
   };
   target.onpointermove = target.onpointerleave = e => {
-    if (!e.isPrimary) return;
+    if (!e.isPrimary || (target === canvas && e.pointerType === 'touch')) return;
     const point = position(e);
     if (touch) {
       const dx = point.x - touch.x, dy = point.y - touch.y;
@@ -219,7 +241,7 @@ for (const target of [sidebar, canvas]) {
     pointer(point, e.buttons & 1, true);
   };
   target.onpointerup = target.onpointercancel = e => {
-    if (!e.isPrimary) return;
+    if (!e.isPrimary || (target === canvas && e.pointerType === 'touch')) return;
     if (touch && !touch.scrolling && e.type === 'pointerup') pointer(touch, 3);
     touch = null;
     settling = 10;

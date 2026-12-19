@@ -28,6 +28,60 @@ function smoke()
     initial = frame!()
     box = viewport(widget_rect(ui, CANVAS), viewer)
     @assert box.w > 200 && box.h > 200 && box.w/box.h ≈ 0.75f0
+    # A direct pinch moves the old quarter point to 3/8 across the plot.
+    nav = Navigation()
+    start = copy(viewer.seeds)
+    orbit = only(viewer.cache.orbit.value)
+    x, y = box.x + box.w/4, box.y + box.h/4
+    finger = Contacts(1, true, 1, x, y, 0)
+    pair = Contacts(1, true, 2, x, y, 50)
+    moved = Contacts(1, true, 2, x + box.w/8, y + box.h/8, 100)
+    input.mouse_clicked = true
+    for f in (finger, pair, moved, finger, nothing)
+        navigate_input!(nav, viewer, box, input, f)
+        @assert !input.mouse_clicked
+    end
+    frame!()
+    @assert viewer.bounds == (-2.625, 0.375, -0.5, 3.5)
+    @assert viewer.seeds == start && only(viewer.cache.orbit.value) === orbit
+    @assert parsebounds(map(text_buffer_string, viewer.inputs)) == viewer.bounds
+    # Reverse the transformation and check pointer-anchored indirect zoom.
+    for f in (moved, pair, nothing)
+        navigate_input!(nav, viewer, box, input, f)
+    end
+    @assert viewer.bounds == Portrait().bounds
+    input.mouse_x, input.mouse_y = x, y
+    for distance in (50, 100, 50)
+        f = Contacts(2, false, 2, 10, 20, distance)
+        navigate_input!(nav, viewer, box, input, f)
+        @assert cursor_point(box, viewer.bounds, input) == (-1.5, 2.)
+        if distance == 100
+            @assert viewer.bounds == (-2.25, 0.75, -1., 3.)
+        end
+    end
+    navigate_input!(nav, viewer, box, input, nothing)
+    @assert viewer.bounds == Portrait().bounds
+    input.wheel_x, input.wheel_y = 1, -1
+    navigate_input!(nav, viewer, box, input, nothing)
+    @assert viewer.bounds[1] > -3 && viewer.bounds[3] < -4
+    input.key_mod = Strata.MOD_CTRL
+    input.wheel_y = 1
+    navigate_input!(nav, viewer, box, input, nothing)
+    @assert viewer.bounds[2]-viewer.bounds[1] < 6
+    input.mouse_x = box.x - 1
+    previous = viewer.bounds
+    navigate_input!(nav, viewer, box, input, nothing)
+    navigate!(viewer, Inf, 0., 0.)
+    navigate!(viewer, 0., 0., 0.)
+    navigate!(viewer, 1., floatmax(Float64), 0.)
+    @assert viewer.bounds == previous
+    input.wheel_x = input.wheel_y = input.key_mod = 0
+    navigate_input!(nav, viewer, box, input, finger)
+    navigate_input!(nav, viewer, box, input, nothing)
+    @assert input.mouse_clicked && input.mouse_x == x && input.mouse_y == y
+    input.mouse_clicked = false
+    viewer.bounds = Portrait().bounds
+    viewer.inputs = TextBuffer.(string.(collect(viewer.bounds)))
     input.mouse_x = box.x - 1
     input.mouse_y = box.y + box.h/2
     @assert isnothing(cursor_point(box, viewer.bounds, input))
