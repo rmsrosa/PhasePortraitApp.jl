@@ -1,0 +1,26 @@
+name: Publish versioned release
+on:
+  push:
+    branches: [main]
+    paths: ['releases/v*.md']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Tag the reviewed commit and publish its notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(python -c 'import tomllib; print(tomllib.load(open("Project.toml", "rb"))["version"])')
+          tag="v$version"
+          notes="releases/$tag.md"
+          if [[ -f "$notes" ]] && ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --target "$GITHUB_SHA" --title "PhasePortraitApp.jl $tag" --notes-file "$notes"
+          fi

@@ -40,7 +40,7 @@
       <div role="alert" style="color:#ac3923">{{message}}</div>
       <h3><output>{{density}} × {{density}}</output><label for="density">Grid density</label></h3>
       <input id="density" type="range" min="5" max="41" step="1" v-model.number="density">
-      <label><input type="checkbox" id="equal" v-model="equal"> Equal units</label>
+      <label><input type="checkbox" id="equal" v-model="equal"> Equal x and y units</label>
       <label><input id="trajectory" type="checkbox" v-model="trajectory"> <b style="color:#3f48be">Trajectory</b></label>
       <label><input id="field" type="checkbox" v-model="field"> Direction field</label>
       <label><input id="nullclines" type="checkbox" v-model="nullclines"> Nullclines
@@ -58,7 +58,7 @@
     <article>
       <div id="chart"><!--chart--></div>
       <footer>Click to set a starting point · {{starts.length / 2}} selected · <b style="color:#bd315a">◆ Fixed point</b>
-        <div class="zoom-hint">{{equal ? 'Turn off Equal units for directional zoom' : 'Hold X or Y while pinching · Option/Alt + scroll to zoom by direction'}}</div>
+        <div class="zoom-hint">{{equal ? 'Turn off Equal x and y units for directional zoom' : 'Hold X or Y while pinching · Option/Alt + scroll to zoom by direction'}}</div>
       </footer>
     </article>
   </section>

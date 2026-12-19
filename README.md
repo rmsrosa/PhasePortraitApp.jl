@@ -104,11 +104,11 @@ Move two fingers together to pan. Spread them to zoom in or pinch them
 to zoom out. A single tap or click sets a starting point. The four axis
 fields update together. The selected orbits keep their model coordinates.
 
-With **Equal units** on, gestures zoom both axes by the same factor. This
+With **Equal x and y units** on, gestures zoom both axes by the same factor. This
 keeps the plot rectangle stable and a unit the same size on each axis.
 Editing one interval by hand can still change the shape of the plot.
 
-Turn off **Equal units** for directional zoom.
+Turn off **Equal x and y units** for directional zoom.
 
 - **Touchscreen or native Strata trackpad** — Pinch horizontally for x,
   vertically for y, or at 45° for both. At intermediate angles the axis
@@ -122,7 +122,7 @@ Turn off **Equal units** for directional zoom.
   the motion to undo the zoom.
 
 On a trackpad, keep the pointer over the plot. **Ctrl + scroll** zooms
-around the pointer in all three apps. With **Equal units** off, add
+around the pointer in all three apps. With **Equal x and y units** off, add
 **Shift** for x or **Alt** (**Option** on a Mac) for y. Scrolling over the
 controls moves the form. Native Strata requests trackpad contacts from
 SDL2 at startup on macOS. If the driver does not send contacts, use
@@ -145,7 +145,7 @@ SDL2 at startup on macOS. If the driver does not send contacts, use
   nearest endpoint if needed. For Van der Pol, λ starts at 1 in [0, 5]. At zero the trajectories are circles in equal units.
   At one, start near the origin and watch the orbit approach a limit cycle.
 - Enter finite axis limits in increasing order with a finite span. Invalid or
-  incomplete edits leave the last valid view in place. Equal units preserves
+  incomplete edits leave the last valid view in place. The Equal x and y units option preserves
   the limits and centers the plot within the available space.
 - If a trajectory overflows or exceeds the solver budget, the other layers
   remain available. Click a different point or change a parameter to retry.

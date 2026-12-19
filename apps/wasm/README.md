@@ -8,7 +8,7 @@ valid portrait.
 In a tall window the plot appears above the controls. In a wide window
 the controls appear on the left. Rotate the device or resize the window to
 switch layouts. Tap the plot to set a starting point. Pinch to zoom and
-move both fingers together to pan. **Equal units** keeps the plot rectangle
+move both fingers together to pan. The **Equal x and y units** option keeps the plot rectangle
 stable by zooming both axes together. Turn it off to pinch horizontally
 for x, vertically for y, or diagonally for both on a touchscreen. On a
 trackpad, hold X or Y while pinching, or hold Option/Alt while scrolling
