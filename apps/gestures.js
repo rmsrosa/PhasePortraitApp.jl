@@ -8,28 +8,42 @@ function composeViews([kx, ky, x, y], [sx, sy, dx, dy]) {
 
 // Weight log zoom by the angle of relative finger motion. The dominant axis
 // receives the full zoom, both do at 45°, and the inverse undoes the pinch.
-function pinchScales(start, current) {
+function pinchScales(start, current, equal) {
   const dx = Math.abs(current.vx - start.vx), dy = Math.abs(current.vy - start.vy);
   const k = start.distance / current.distance;
   // Ignore small fluctuations in finger spacing during two-finger pans.
   if (Math.abs(Math.log(k)) < 0.01) return [1, 1];
+  if (equal) return [k, k];
   const ax = Math.atan2(dx, dy), ay = Math.atan2(dy, dx);
   return [k ** (ax/Math.max(ax, ay)), k ** (ay/Math.max(ax, ay))];
 }
 
-function bindPlotGestures(element, plotRect, navigate, tap) {
+function bindPlotGestures(element, plotRect, equalUnits, navigate, tap) {
   function point(e, r) {
     return [(e.clientX - r.left)/r.width, 1 - (e.clientY - r.top)/r.height];
   }
   function inside(e, r) {
     return r && point(e, r).every(v => v >= 0 && v <= 1);
   }
-  // Desktop browsers often report scale without individual contacts.
-  function zoom([x, y], k, e) {
-    if (!Number.isFinite(k) || k <= 0) return;
-    const kx = e.altKey && !e.shiftKey ? 1 : k;
-    const ky = e.shiftKey && !e.altKey ? 1 : k;
+  function scaleAt([x, y], kx, ky) {
+    if (![kx, ky].every(k => Number.isFinite(k) && k > 0)) return;
     navigate([kx, ky, x*(1-kx), y*(1-ky)]);
+  }
+
+  // Desktop browsers often report only a magnification. Track X/Y
+  // separately since synthetic Ctrl+wheel can also omit modifier keys.
+  const held = new Set();
+  window.addEventListener('keydown', e => {
+    if (e.target.matches?.(':read-write') || e.metaKey || e.ctrlKey) return;
+    if (e.code === 'KeyX' || e.code === 'KeyY') held.add(e.code);
+  });
+  window.addEventListener('keyup', e => held.delete(e.code));
+  window.addEventListener('blur', () => held.clear());
+  function zoom(center, k, e) {
+    const x = e.shiftKey || held.has('KeyX');
+    const y = e.altKey || held.has('KeyY');
+    if (equalUnits() || x === y) scaleAt(center, k, k);
+    else scaleAt(center, x ? k : 1, y ? k : 1);
   }
 
   // Trackpads generally send Ctrl+wheel for pinch and plain wheel for pan.
@@ -40,8 +54,19 @@ function bindPlotGestures(element, plotRect, navigate, tap) {
     e.preventDefault();
     if (safari) return;
     const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? r.height : 1;
-    if (e.ctrlKey) zoom(point(e, r), Math.exp((e.deltaY || e.deltaX)*unit/100), e);
-    else navigate([1, 1, e.deltaX*unit/r.width, -e.deltaY*unit/r.height]);
+    const dx = e.deltaX*unit, dy = e.deltaY*unit;
+    if (e.ctrlKey) {
+      zoom(point(e, r), Math.exp((dy || dx)/100), e);
+    } else if (e.altKey) {
+      // Option + two-finger scrolling exposes both signed components even
+      // on a trackpad that hides the direction of a pinch.
+      const kx = Math.exp(dx/300), ky = Math.exp(-dy/300);
+      const k = Math.abs(dx) > Math.abs(dy) ? kx : ky;
+      if (equalUnits()) scaleAt(point(e, r), k, k);
+      else scaleAt(point(e, r), kx, ky);
+    } else {
+      navigate([1, 1, dx/r.width, -dy/r.height]);
+    }
   }, {passive:false, capture:true});
 
   // Consume the whole touch sequence. Only a completed single tap selects
@@ -73,11 +98,10 @@ function bindPlotGestures(element, plotRect, navigate, tap) {
     if (!next) {
       pinch = null;
     } else if (!pinch) {
-      // Keep the same reference rectangle as equal units resizes the plot.
       const rect = plotRect();
       if (rect) pinch = {start:next, rect, center:point(next.center, rect), sx:1, sy:1};
     } else if (e.type === 'touchmove') {
-      const [sx, sy] = pinchScales(pinch.start, next);
+      const [sx, sy] = pinchScales(pinch.start, next, equalUnits());
       const kx = sx / pinch.sx, ky = sy / pinch.sy;
       const center = point(next.center, pinch.rect);
       const [x, y] = pinch.center;

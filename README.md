@@ -101,33 +101,32 @@ by first appearance across the two fields.
 ## Navigating the plot
 
 Move two fingers together to pan. Spread them to zoom in or pinch them
-to zoom out. With individual touch positions available, the direction of
-the movement controls which intervals change.
+to zoom out. A single tap or click sets a starting point. The four axis
+fields update together. The selected orbits keep their model coordinates.
 
-- Horizontal movement zooms **x** only. Vertical movement zooms **y** only.
-- At 45° both axes zoom equally. At other angles the axis closer to the
-  direction of motion gets the full zoom. The other axis gets a fraction
-  of the logarithmic zoom based on the angle.
+With **Equal units** on, gestures zoom both axes by the same factor. This
+keeps the plot rectangle stable and a unit the same size on each axis.
+Editing one interval by hand can still change the shape of the plot.
 
-**Equal units** controls the display. When enabled, one unit on either axis
-occupies the same number of pixels. Changing just one interval can make the
-plot narrower or shorter. Turn it off to stretch the plot to fill the panel.
-Gestures preserve this setting.
+Turn off **Equal units** for directional zoom.
 
-You can pan and zoom together. The four axis fields update together, and
-the selected orbits stay in place in model coordinates.
-A single tap or click still sets a starting point.
+- **Touchscreen or native Strata trackpad** — Pinch horizontally for x,
+  vertically for y, or at 45° for both. At intermediate angles the axis
+  closer to the direction of motion gets the full zoom. The other axis
+  gets a fraction of the logarithmic zoom based on the angle.
+- **Trackpad in Genie or WASM** — Browsers typically report a pinch as a
+  single magnification without finger positions. Hold **X** or **Y** while
+  pinching over the plot to choose one axis. Alternatively, hold **Option**
+  (**Alt**) and slide two fingers together. Horizontal motion zooms x and
+  vertical motion zooms y. Move diagonally to control both axes, or reverse
+  the motion to undo the zoom.
 
-On a trackpad, keep the pointer over the plot. Two-finger scrolling pans.
-Some browsers report only the amount of zoom, so a trackpad pinch zooms
-both axes. Hold **Shift** for x or **Alt** (**Option** on a Mac) for y
-when the browser passes these keys through. **Ctrl + scroll** also zooms
-around the pointer and accepts the same modifiers in all three apps.
-
-Native Strata requests individual trackpad contacts from SDL2 at startup
-on macOS. Quit and relaunch the app after updating. If the driver does
-not send contacts, use **Ctrl + scroll**. Scrolling over the controls
-moves the form.
+On a trackpad, keep the pointer over the plot. **Ctrl + scroll** zooms
+around the pointer in all three apps. With **Equal units** off, add
+**Shift** for x or **Alt** (**Option** on a Mac) for y. Scrolling over the
+controls moves the form. Native Strata requests trackpad contacts from
+SDL2 at startup on macOS. If the driver does not send contacts, use
+**Ctrl + scroll**.
 
 ## Using the portrait
 

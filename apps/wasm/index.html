@@ -30,12 +30,16 @@
   footer { position:absolute; top:2.5%; right:3.42%; color:#afc2d9;
            font-size:1.93cqw; pointer-events:none }
   footer strong { color:#6ae0cb; font-weight:500 }
+  #zoom-hint { position:absolute; bottom:2.25%; width:100%; text-align:center;
+               color:#afc2d9; font-size:1.8cqw; pointer-events:none }
+  @media (pointer:coarse) { #zoom-hint { display:none } }
   #status { position:fixed; top:50%; left:50%; transform:translate(-50%,-50%);
             max-width:32em; background:#101e30; padding:1em }
 </style>
 <main>
   <section id="portrait">
     <canvas width="740" height="800" aria-label="Interactive phase portrait of a planar system"></canvas>
+    <div id="zoom-hint"></div>
     <footer><strong>Experimental</strong> · WASM</footer>
   </section>
   <section id="controls">

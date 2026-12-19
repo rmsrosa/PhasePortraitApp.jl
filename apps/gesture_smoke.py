@@ -2,7 +2,7 @@
 import math
 
 
-def check_gestures(page, target, rect, bounds_js):
+def check_gestures(page, target, rect, bounds_js, disable_equal):
     left, top, width, height = [rect[key] for key in ("x", "y", "width", "height")]
     x, y = round(left + width * 0.4), round(top + height * 0.4)
     u, v = (x-left)/width, 1 - (y-top)/height
@@ -49,8 +49,8 @@ def check_gestures(page, target, rect, bounds_js):
     wheel(0, 100*math.log(2), True)
     expect([-3, 3, -4, 4])
 
-    # Equal units changes the plot rectangle when just one interval changes.
-    # Read the current rectangle before the next gesture.
+    # Gestures must keep the plot rectangle stable in either mode.
+    equal = True
     bounds = [-3, 3, -4, 4]
 
     def anchor():
@@ -69,13 +69,21 @@ def check_gestures(page, target, rect, bounds_js):
         c += h*(v - ky*(v - dy/height))
         bounds[:] = [a, a + w*kx, c, c + h*ky]
         expect(bounds)
-        # The two scales must still agree, up to CSS pixel rounding.
+
         width_px, height_px = target.evaluate("""el => {
             const r = el.plotRect || el.getBoundingClientRect()
             return [r.width, r.height]
         }""")
-        assert math.isclose(width_px/(w*kx), height_px/(h*ky), rel_tol=0.01)
+        assert abs(width_px-width) < 1 and abs(height_px-height) < 1
+        if equal:
+            assert math.isclose(width_px/(w*kx), height_px/(h*ky), rel_tol=0.01)
 
+    wheel(-300*math.log(2), 0, altKey=True)
+    changed(0.5, 0.5)
+    wheel(0, 100*math.log(2), True, shiftKey=True)
+    changed(2, 2)
+
+    session = None
     if page.context.browser.browser_type.name == "chromium":
         session = page.context.new_cdp_session(page)
 
@@ -90,6 +98,15 @@ def check_gestures(page, target, rect, bounds_js):
             touch("touchMove", [(dx-scale*vx, dy-scale*vy), (dx+scale*vx, dy+scale*vy)])
             touch("touchEnd", [])
 
+        pinch(28, 0, 2)
+        changed(0.5, 0.5)
+        pinch(0, 56, 0.5)
+        changed(2, 2)
+
+    disable_equal()
+    equal = False
+    anchor()
+    if session:
         pinch(28, 0, 1, 18, -16)
         changed(1, 1, 18, -16)
         pinch(28, 0, 2)
@@ -109,3 +126,27 @@ def check_gestures(page, target, rect, bounds_js):
     anchor()
     wheel(0, 100*math.log(2), True, altKey=True)
     changed(1, 2)
+
+    # macOS trackpads report both components of Option + scroll. A pinch
+    # can arrive with just a scalar, even when a separate key is held.
+    unit = 300*math.log(2)
+    wheel(-unit, 0, altKey=True)
+    changed(0.5, 1)
+    wheel(0, unit, altKey=True)
+    changed(1, 0.5)
+    wheel(unit, -unit/2, altKey=True)
+    changed(2, math.sqrt(2))
+    page.keyboard.down("x")
+    wheel(0, 100*math.log(2), True)
+    page.keyboard.up("x")
+    changed(2, 1)
+    page.keyboard.down("y")
+    target.evaluate("""(el, [clientX,clientY]) => {
+        for (const [name,scale] of [['gesturestart',1], ['gesturechange',2], ['gestureend',2]])
+            el.dispatchEvent(Object.assign(new Event(name, {bubbles:true, cancelable:true}),
+                                           {clientX, clientY, scale}))
+    }""", [x, y])
+    page.keyboard.up("y")
+    changed(1, 0.5)
+    wheel(0, 100*math.log(2), True)
+    changed(2, 2)

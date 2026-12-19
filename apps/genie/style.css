@@ -12,6 +12,8 @@ body { margin:0; background:#f2f6f9; color:#192e46; font:16px system-ui,sans-ser
 #studio input[type=number] { padding:8px; width:100%; border:1px solid #cdd8e0; border-radius:6px; box-sizing:border-box }
 #studio output { float:right; font-weight:600 }
 #studio footer { text-align:center; font-size:14px; color:#47627a }
+#studio .zoom-hint { margin-top:4px; font-size:13px }
+@media (pointer:coarse) { #studio .zoom-hint { display:none } }
 #chart { flex:1; min-height:460px; height:68vh }
 #chart .nsewdrag { cursor:crosshair; touch-action:none }
 @media(max-width:740px) { #studio section {grid-template-columns:1fr} #chart {min-height:350px} }

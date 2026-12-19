@@ -46,11 +46,13 @@ end
 
 # Match pinchScales in gestures.js. Measure the change in separation since
 # the gesture began, cancelling any motion common to both fingers.
-function pinch_scales(start, current)
+function pinch_scales(start, current, equal)
     dx, dy = abs(current.vx-start.vx), abs(current.vy-start.vy)
     k = hypot(start.vx, start.vy) / hypot(current.vx, current.vy)
     # Ignore small fluctuations in finger spacing during two-finger pans.
     abs(log(k)) < 0.01 && return (1.0, 1.0)
+    # Preserve both pixels per unit and the plot rectangle throughout zoom.
+    equal && return (k, k)
     ax, ay = atan(dx, dy), atan(dy, dx)
     return (k^(ax/max(ax, ay)), k^(ay/max(ax, ay)))
 end
@@ -86,8 +88,8 @@ function navigate_input!(nav, v, box, input, fingers)
             k = exp(-0.12 * (iszero(wy) ? wx : wy))
             shift = !iszero(input.key_mod & Strata.MOD_SHIFT)
             alt = !iszero(input.key_mod & Strata.MOD_ALT)
-            kx = alt && !shift ? 1.0 : k
-            ky = shift && !alt ? 1.0 : k
+            kx = !v.equal && alt && !shift ? 1.0 : k
+            ky = !v.equal && shift && !alt ? 1.0 : k
             navigate!(v, kx, ky, (1-kx)*(x-box.x)/box.w, (1-ky)*(1-(y-box.y)/box.h))
         else
             navigate!(v, 1.0, 1.0, 36.0*wx/box.w, 36.0*wy/box.h)
@@ -117,10 +119,8 @@ function navigate_input!(nav, v, box, input, fingers)
         nav.rect = box
         nav.scales = (1.0, 1.0)
     else
-        # Use one reference rectangle throughout the pinch. Adjusting
-        # the plot for equal units can otherwise move the anchor on the next frame.
         r = nav.rect
-        sx, sy = pinch_scales(nav.start, f)
+        sx, sy = pinch_scales(nav.start, f, v.equal)
         kx, ky = sx/nav.scales[1], sy/nav.scales[2]
         nav.scales = (sx, sy)
         dx = (old.x-f.x + (1-kx)*(x-r.x))/r.w

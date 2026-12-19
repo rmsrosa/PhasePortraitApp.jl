@@ -141,11 +141,17 @@ with sync_playwright() as playwright:
     check("g.data.at(-2).x.length === 1 && Math.abs(g.data.at(-2).x[0]) < 0.05")
     seed = plot.evaluate("el => el.closest('.js-plotly-plot').data.at(-2).x")
 
+    def disable_equal():
+        assert page.locator("#equal").is_checked()
+        page.locator("#equal").uncheck()
+        check("!g._fullLayout.yaxis.scaleanchor")
+        plot.scroll_into_view_if_needed()
+
     check_gestures(page, plot, plot.bounding_box(), """() => {
         const g = document.querySelector('.js-plotly-plot')
         return [...g._fullLayout.xaxis.range, ...g._fullLayout.yaxis.range]
-    }""")
-    assert page.locator("#equal").is_checked()
+    }""", disable_equal)
+    assert not page.locator("#equal").is_checked()
     assert plot.evaluate("el => el.closest('.js-plotly-plot').data.at(-2).x") == seed
     assert not errors, errors
     browser.close()
