@@ -88,8 +88,8 @@ function navigate_input!(nav, v, box, input, fingers)
             k = exp(-0.12 * (iszero(wy) ? wx : wy))
             shift = !iszero(input.key_mod & Strata.MOD_SHIFT)
             alt = !iszero(input.key_mod & Strata.MOD_ALT)
-            kx = !v.equal && alt && !shift ? 1.0 : k
-            ky = !v.equal && shift && !alt ? 1.0 : k
+            kx = !equal_units(v) && alt && !shift ? 1.0 : k
+            ky = !equal_units(v) && shift && !alt ? 1.0 : k
             navigate!(v, kx, ky, (1-kx)*(x-box.x)/box.w, (1-ky)*(1-(y-box.y)/box.h))
         else
             navigate!(v, 1.0, 1.0, 36.0*wx/box.w, 36.0*wy/box.h)
@@ -120,7 +120,7 @@ function navigate_input!(nav, v, box, input, fingers)
         nav.scales = (1.0, 1.0)
     else
         r = nav.rect
-        sx, sy = pinch_scales(nav.start, f, v.equal)
+        sx, sy = pinch_scales(nav.start, f, equal_units(v))
         kx, ky = sx/nav.scales[1], sy/nav.scales[2]
         nav.scales = (sx, sy)
         dx = (old.x-f.x + (1-kx)*(x-r.x))/r.w

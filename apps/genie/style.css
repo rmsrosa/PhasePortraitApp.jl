@@ -35,3 +35,11 @@ body { margin:0; background:#f2f6f9; color:#192e46; font:16px system-ui,sans-ser
 #studio #editor input { cursor:text; font:14px monospace }
 #params { margin-bottom:10px; overflow-wrap:anywhere }
 @media(min-width:741px) { #studio aside { max-height:80vh; overflow:auto } }
+#studio nav { display:inline-flex; padding:4px; background:#dfe6ef; border-radius:10px }
+#studio nav button { background:transparent; font:600 14px system-ui; padding:8px 12px }
+#studio nav button[aria-pressed=true] { background:#3f48be; color:white }
+#diagram .scalar { display:flex; align-items:center; gap:10px; margin:12px 0; white-space:nowrap }
+#diagram .scalar input { min-width:0; flex:1; padding:8px; font:14px monospace; cursor:text;
+                         border:1px solid #cdd8e0; border-radius:6px }
+#diagram .pairs { margin:12px 0 }
+#diagram [role=alert] { color:#ac3923 }

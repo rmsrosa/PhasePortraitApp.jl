@@ -261,6 +261,60 @@ function smoke()
     viewer.equations = (TextBuffer("x"), TextBuffer("v-y"))
     click_widget("apply")
     @assert only(viewer.settings).name == "v"
+    function choose_view(fraction)
+        r = widget_rect(ui, widget_id("view_mode"))
+        input.mouse_x = r.x + r.w * fraction
+        input.mouse_y = r.y + r.h/2
+        input.mouse_clicked = true
+        frame!()
+        input.mouse_clicked = false
+        frame!()
+    end
+    old_bounds, old_seeds = viewer.bounds, copy(viewer.seeds)
+    choose_view(0.75f0)
+    @assert viewer.screen == 2 && !equal_units(viewer)
+    ed = viewer.diagram
+    diagram_image = frame!()
+    @assert diagram_image != initial
+    @assert (1., 1.) in diagram!(ed.model).stable
+    click_widget("scalar_examples")
+    menu = widget_rect(ui, widget_id("scalar_examples"))
+    input.mouse_y = menu.y + menu.h + 8f0 + 2.5f0 * 30f0
+    input.mouse_clicked = true
+    frame!()
+    input.mouse_clicked = false
+    @assert frame!() != diagram_image
+    @assert ed.model.rhs == "λ-x^2"
+    ed.equation = TextBuffer("a*x-b")
+    click_widget("apply_scalar")
+    @assert length(ed.model.settings) == 2
+    click_widget("sweep")
+    menu = widget_rect(ui, widget_id("sweep"))
+    input.mouse_y = menu.y + menu.h + 8f0 + 1.5f0 * 30f0
+    input.mouse_clicked = true
+    frame!()
+    input.mouse_clicked = false
+    frame!()
+    @assert ed.model.sweep == 2
+    ed.fixed[1] = TextBuffer("-2")
+    ed.inputs[1] = TextBuffer("-5")
+    frame!()
+    @assert plot_bounds(viewer) == (-5., 2., -2., 2.)
+    old = diagram!(ed.model)
+    @assert !isempty(old.stable) && isempty(old.unstable)
+    ed.equation = TextBuffer("a+y")
+    click_widget("apply_scalar")
+    @assert !isempty(ed.error) && diagram!(ed.model) === old
+    ed.inputs[1] = TextBuffer("")
+    frame!()
+    @assert plot_bounds(viewer)[1] == -5.
+    navigate!(viewer, 0.5, 1., 0., 0.)
+    frame!()
+    @assert plot_bounds(viewer)[2] == -1.5
+    choose_view(0.25f0)
+    @assert viewer.screen == 1 && viewer.system.rhs == ("x", "v-y")
+    @assert viewer.bounds == old_bounds && viewer.seeds == old_seeds
+    println("Bifurcation editor, parameter sweep and phase portrait restoration passed")
     println("Strata CPU rendering, selection, visibility and bounds passed")
     return initial
 end
