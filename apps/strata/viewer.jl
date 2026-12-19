@@ -193,10 +193,14 @@ function portrait_controls!(ui, v, input!::F) where {F}
     end
 end
 
-function layer_controls!(ui, v)
+function density_control!(ui, v)
     v.density = round(Int, ui_slider!(ui, widget_id("density"), "Grid density",
         Float32(v.density), Float32(first(DENSITIES)), Float32(last(DENSITIES));
         width=260f0, is_int=true))
+end
+
+function layer_controls!(ui, v)
+    density_control!(ui, v)
     v.equal = ui_toggle!(ui, widget_id("units"), "Equal x and y units", v.equal)
     v.trajectory = ui_toggle!(ui, widget_id("orbit"), "Trajectory", v.trajectory)
     v.field = ui_toggle!(ui, widget_id("field"), "Direction field", v.field)
@@ -206,6 +210,11 @@ function layer_controls!(ui, v)
     ui_label!(ui, "y' = 0"; color=COLORS[3])
     ui_label!(ui, "Fixed point"; color=FIXED_COLOR)
     end_container!(ui)
+    orbit_controls!(ui, v)
+    cursor_label!(ui, v)
+end
+
+function orbit_controls!(ui, v)
     v.mode = ui_radio_group!(ui, widget_id("mode"), MODES, v.mode)
     if v.mode == 1 && length(v.seeds) > 1
         v.seeds = [last(v.seeds)]
@@ -215,7 +224,6 @@ function layer_controls!(ui, v)
     end
     start = isempty(v.seeds) ? "—" : string(round.(last(v.seeds); sigdigits=4))
     ui_label!(ui, "Start: $start")
-    cursor_label!(ui, v)
 end
 
 function cursor_label!(ui, v)
@@ -310,6 +318,32 @@ function draw_direction!(list, from, to, px, py, color)
     draw!(list, head, Fill(color))
 end
 
+function select_seed!(v, box, bounds, input, interactive)
+    if interactive && input.mouse_clicked
+        point = cursor_point(box, bounds, input)
+        if !isnothing(point)
+            v.mode == 1 && empty!(v.seeds)
+            push!(v.seeds, point)
+        end
+    end
+end
+
+function draw_orbits!(list, series, seeds, bounds, px, py)
+    a, b, c, d = bounds
+    for (path, color) in series
+        draw_path!(list, path, bounds, px, py, color, 2.5f0)
+        for i in arrow_indices(path, bounds)
+            draw_direction!(list, path[i-1], path[i], px, py, color)
+        end
+    end
+    for (i, (x,y)) in enumerate(seeds)
+        a <= x <= b && c <= y <= d || continue
+        dot = Circle(px(x), py(y), 5f0)
+        draw!(list, dot, Fill(ORBIT_COLORS[mod1(i, length(ORBIT_COLORS))]))
+        draw!(list, dot, Stroke(rgba(255,255,255), 1.5f0))
+    end
+end
+
 function portrait!(list, v, box, input, interactive, atlas)
     a,b,c,d = plot_bounds(v)
     box.w > 0 && box.h > 0 || return
@@ -337,21 +371,27 @@ function portrait!(list, v, box, input, interactive, atlas)
     label(px(a)-4, py(d)-19, v.screen == 1 ? "y" : "x")
     set_clip!(list, box.x,box.y,box.w,box.h)
     if v.screen == 2
+        ed = v.diagram
+        bounds = diagram_bounds(model)
+        select_seed!(ed, box, bounds, input, interactive)
+        if ed.field
+            for path in diagram_field!(model, ed.density)
+                draw_path!(list, path, bounds, px, py, COLORS[1], 1f0)
+            end
+        end
         samples = diagram!(model)
         for (i, points) in enumerate((samples.stable, samples.unstable, samples.inconclusive))
             for (p, x) in points
                 draw!(list, Circle(px(p), py(x), i == 3 ? 4f0 : 1.8f0), Fill(BRANCH_COLORS[i]))
             end
         end
+        if ed.trajectory
+            orbits = diagram_orbits!(model, ed.seeds)
+            draw_orbits!(list, diagram_series(orbits, ORBIT_COLORS), ed.seeds, bounds, px, py)
+        end
         return
     end
-    if interactive && input.mouse_clicked
-        point = cursor_point(box, v.bounds, input)
-        if !isnothing(point)
-            v.mode == 1 && empty!(v.seeds)
-            push!(v.seeds, point)
-        end
-    end
+    select_seed!(v, box, v.bounds, input, interactive)
     system = with_parameters(v.system, [param.value for param in v.settings])
     p = Portrait(; system, final_time=v.final_time, bounds=v.bounds, density=v.density,
                  trajectory=v.trajectory, field=v.field, nullclines=v.nullclines, equal=v.equal)
@@ -366,18 +406,8 @@ function portrait!(list, v, box, input, interactive, atlas)
         end
     end
     if v.trajectory
-        for (path, color) in visible_orbits(v.cache, v.seeds, ORBIT_COLORS)
-            draw_path!(list, path, v.bounds, px, py, color, 2.5f0)
-            for i in arrow_indices(path, v.bounds)
-                draw_direction!(list, path[i-1], path[i], px, py, color)
-            end
-        end
-        for (i, (x,y)) in enumerate(v.seeds)
-            a <= x <= b && c <= y <= d || continue
-            dot = Circle(px(x), py(y), 5f0)
-            draw!(list, dot, Fill(ORBIT_COLORS[mod1(i, length(ORBIT_COLORS))]))
-            draw!(list, dot, Stroke(rgba(255,255,255), 1.5f0))
-        end
+        series = visible_orbits(v.cache, v.seeds, ORBIT_COLORS)
+        draw_orbits!(list, series, v.seeds, v.bounds, px, py)
     end
     for (x,y) in fixedpoints(p, v.cache)
         a <= x <= b && c <= y <= d || continue
@@ -392,7 +422,7 @@ function render!(list, v, ui, width, height, metrics; panel! = controls!)
     begin_frame!(ui, Rect(0f0,0f0,width,height), 0.016f0)
     begin_hstack!(ui; padding=Edges(12f0), weight=1f0)
     panel!(ui, v)
-    title = v.screen == 1 ? "Phase portrait    /    Click to set the initial point" : "Bifurcation diagram    /    Equilibria"
+    title = v.screen == 1 ? "Phase portrait    /    Click to set the initial point" : "Bifurcation diagram    /    Click to start an orbit"
     begin_panel!(ui, title; weight=1f0)
     ui_canvas!(ui, CANVAS; width=200f0, height=200f0, weight=1f0)
     end_container!(ui)

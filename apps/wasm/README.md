@@ -2,7 +2,9 @@
 
 Switch between **Phase portrait** and [**Bifurcation diagram**](../../README.md#bifurcation-diagrams)
 above the controls. Both views run in the browser worker and keep separate
-equations and axis limits.
+equations, axis limits and starting points. In **Bifurcation diagram**,
+tap to add a vertical orbit at the selected parameter. The arrows follow
+the forward flow and the orbit stops just before a detected equilibrium.
 
 In **Phase portrait**, choose an example or edit either equation directly. Try `y` and `-κ*x-b*y`
 to explore a damped oscillator with two adjustable parameters. Press Enter,

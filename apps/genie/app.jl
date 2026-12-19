@@ -27,23 +27,27 @@ function direction_trace(path, bounds, color)
     return (; x=first.(points), y=last.(points), mode="markers", marker, name="Direction")
 end
 
+function orbit_traces!(data, series, markers, bounds)
+    directions = Any[]
+    for (path, color) in series
+        push!(data, (; trace((path,), color, 2.6)..., name="Orbit"))
+        push!(directions, direction_trace(path, bounds, color))
+    end
+    append!(data, directions)
+    colors = [ORBIT_COLORS[mod1(i, length(ORBIT_COLORS))] for i in eachindex(markers)]
+    push!(data, (; x=first.(markers), y=last.(markers), mode="markers", name="Start",
+                 marker=(size=11, color=colors, line=(width=2, color="white"))))
+end
+
 function figure_for(s, p, seeds, cache)
     markers = p.trajectory ? seeds : Point[]
     equilibria = fixedpoints(p, cache)
     a,b,c,d = p.bounds
     data = Any[trace(s.field, "#89a7b6", 1.1), trace(s.dx, "#099384", 2; dash="dash"),
                trace(s.dy, "#dc762b", 2; dash="dash")]
-    directions = Any[]
-    for (path, color) in visible_orbits(cache, markers, ORBIT_COLORS)
-        push!(data, (; trace((path,), color, 2.6)..., name="Orbit"))
-        push!(directions, direction_trace(path, p.bounds, color))
-    end
-    append!(data, directions)
-    colors = [ORBIT_COLORS[mod1(i, length(ORBIT_COLORS))] for i in eachindex(markers)]
-    push!(data, (; x=first.(markers), y=last.(markers), mode="markers", name="Start",
-                 marker=(size=11, color=colors, line=(width=2, color="white"))),
-          (; x=first.(equilibria), y=last.(equilibria), mode="markers", name="Fixed point",
-             marker=(symbol="diamond", size=12, color="#bd315a", line=(width=2, color="white"))))
+    orbit_traces!(data, visible_orbits(cache, markers, ORBIT_COLORS), markers, p.bounds)
+    push!(data, (; x=first.(equilibria), y=last.(equilibria), mode="markers", name="Fixed point",
+                 marker=(symbol="diamond", size=12, color="#bd315a", line=(width=2, color="white"))))
     axis(lo, hi, name) = (; range=[lo,hi], title=(text=name,), fixedrange=true,
                            constrain="domain", gridcolor="#e3ebf0", zerolinecolor="#8399aa")
     layout = (; xaxis=axis(a,b,"x"),
@@ -53,7 +57,7 @@ function figure_for(s, p, seeds, cache)
     return Dict{String,Any}("data"=>data, "layout"=>layout)
 end
 
-function diagram_figure(model, d)
+function diagram_figure(model, d, field, orbits, seeds)
     a, b, c, e = diagram_bounds(model)
     name = model.settings[model.sweep].name
     branch(path, name, color, size) =
@@ -61,6 +65,12 @@ function diagram_figure(model, d)
     data = Any[branch(d.stable, "Stable", "#087961", 4),
                branch(d.unstable, "Unstable", "#cc452c", 4),
                branch(d.inconclusive, "Inconclusive", "#7851aa", 9)]
+    if !isempty(field)
+        push!(data, (; trace(field, "#89a7b6", 1.1)..., name="Direction field", hoverinfo="skip"))
+    end
+    if !isempty(seeds)
+        orbit_traces!(data, diagram_series(orbits, ORBIT_COLORS), seeds, diagram_bounds(model))
+    end
     axis(lo, hi, label) = (; range=[lo,hi], title=(text=label,), fixedrange=true,
                              gridcolor="#e3ebf0", zerolinecolor="#8399aa")
     layout = (; xaxis=axis(a,b,name), yaxis=axis(c,e,"x"), margin=(l=56,r=25,t=20,b=52),
@@ -84,6 +94,12 @@ end
     @in scalar_inputs = diagram_fields(Bifurcation())
     @out scalar_error = ""
     @out diagram_message = ""
+    @in diagram_starts = Float64[]
+    @in diagram_multiple = true
+    @in diagram_density = 15
+    @in diagram_field = true
+    @in diagram_trajectory = true
+    @out diagram_time = ""
     @private diagram_revision = 0
     @private memo = Cache()
     @private system = PlanarSystem(first(EXAMPLES).rhs)
@@ -165,6 +181,7 @@ end
     @onchange scalar_command begin
         length(scalar_command) == 2 || return
         action, value = scalar_command
+        previous_rhs = scalar.rhs
         if action == "example"
             i = tryparse(Int, value)
             i in eachindex(BIFURCATIONS) || return
@@ -186,6 +203,9 @@ end
             select_sweep!(scalar, i)
         else
             return
+        end
+        if action != "apply" || scalar.rhs != previous_rhs
+            diagram_starts = Float64[]
         end
         scalar_error = ""
         scalar_rhs = scalar.rhs
@@ -213,9 +233,11 @@ end
         end
     end
 
-    @onchange isready, diagram_mode, diagram_revision, scalar_inputs begin
+    @onchange isready, diagram_mode, diagram_revision, scalar_inputs, diagram_starts, diagram_density, diagram_field, diagram_trajectory begin
         isready && diagram_mode || return
         length(scalar_inputs) == 4 + length(scalar.settings) || return
+        diagram_density in DENSITIES || return
+        iseven(length(diagram_starts)) && all(isfinite, diagram_starts) || return
         limits = parsebounds(scalar_inputs[1:4])
         values = [something(tryparse(Float64, text), NaN) for text in scalar_inputs[5:end]]
         valid = !isnothing(limits) && set_diagram!(scalar, limits, values)
@@ -231,7 +253,18 @@ end
         else
             ""
         end
-        figure = diagram_figure(scalar, d)
+        arrows = diagram_field ? diagram_field!(scalar, diagram_density) : PhasePortraitApp.Path[]
+        seeds = diagram_trajectory ? Point[(diagram_starts[i], diagram_starts[i+1])
+                                           for i in 1:2:length(diagram_starts)] : Point[]
+        orbits = diagram_trajectory ? diagram_orbits!(scalar, seeds) : PhasePortraitApp.ScalarOrbit[]
+        diagram_time = if isempty(orbits)
+            ""
+        elseif isfinite(last(orbits).duration)
+            string(round(last(orbits).duration; sigdigits=4))
+        else
+            "—"
+        end
+        figure = diagram_figure(scalar, d, arrows, orbits, seeds)
     end
 
     @onchange isready, diagram_mode, revision, time_input, axis_inputs, starts, density, trajectory, field, nullclines, equal begin
@@ -268,7 +301,7 @@ end
 
 # Navigation already coalesces input and waits for each acknowledgement.
 # Stipple's default 300 ms debounce would add that delay to every round trip.
-@debounce Explorer (view_request, diagram_mode, scalar_command, scalar_inputs) 0
+@debounce Explorer (view_request, diagram_mode, scalar_command, scalar_inputs, diagram_starts) 0
 
 # Plotly's point-click event snaps to traces. Map the plot background instead.
 @mounted Explorer raw"""
@@ -299,9 +332,13 @@ function coordinates(e) {
     return [x.p2d(u), y.p2d(v)]
 }
 const selectSeed = e => {
-  if (this.diagram_mode) return
   const point = coordinates(e)
-  if (point) this.starts = [...(this.multiple ? this.starts : []), ...point]
+  if (!point) return
+  if (this.diagram_mode) {
+    this.diagram_starts = [...(this.diagram_multiple ? this.diagram_starts : []), ...point]
+  } else {
+    this.starts = [...(this.multiple ? this.starts : []), ...point]
+  }
 }
 // Plotly can synthesize a second click on devices with touch and a mouse.
 chart.addEventListener('pointerdown', e => {

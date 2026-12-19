@@ -277,6 +277,37 @@ function smoke()
     diagram_image = frame!()
     @assert diagram_image != initial
     @assert (1., 1.) in diagram!(ed.model).stable
+    click_widget("diagram_field")
+    @assert !ed.field && frame!() != diagram_image
+    click_widget("diagram_field")
+    box = viewport(widget_rect(ui, CANVAS), viewer)
+    function diagram_click(p, x)
+        input.mouse_x = box.x + box.w * (p+2)/4
+        input.mouse_y = box.y + box.h * (2-x)/4
+        input.mouse_clicked = true
+        frame!()
+        input.mouse_clicked = false
+        frame!()
+    end
+    diagram_click(1f0, 0.25f0)
+    diagram_click(-1f0, 1.5f0)
+    @assert ed.seeds == [(1.,0.25), (-1.,1.5)]
+    up, down = diagram_orbits!(ed.model, ed.seeds)
+    @assert last(up.path)[2] ≈ 0.94 && last(down.path)[2] ≈ 0.06
+    @assert !isempty(arrow_indices(up.path, plot_bounds(viewer)))
+    @assert !isempty(arrow_indices(down.path, plot_bounds(viewer)))
+    click_widget("diagram_orbit")
+    @assert !ed.trajectory && ed.field
+    click_widget("diagram_orbit")
+    ed.mode = 1
+    frame!()
+    @assert ed.seeds == [(-1.,1.5)]
+    diagram_click(1f0, -0.25f0)
+    @assert ed.seeds == [(1.,-0.25)]
+    click_widget("clear")
+    @assert isempty(ed.seeds)
+    diagram_click(1f0, -0.25f0)
+    println("Vertical field, forward arrows and diagram orbit controls passed")
     click_widget("scalar_examples")
     menu = widget_rect(ui, widget_id("scalar_examples"))
     input.mouse_y = menu.y + menu.h + 8f0 + 2.5f0 * 30f0
@@ -284,7 +315,7 @@ function smoke()
     frame!()
     input.mouse_clicked = false
     @assert frame!() != diagram_image
-    @assert ed.model.rhs == "λ-x^2"
+    @assert ed.model.rhs == "λ-x^2" && isempty(ed.seeds)
     ed.equation = TextBuffer("a*x-b")
     click_widget("apply_scalar")
     @assert length(ed.model.settings) == 2

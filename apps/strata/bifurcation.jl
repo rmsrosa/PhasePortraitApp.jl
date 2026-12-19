@@ -13,9 +13,15 @@ Base.@kwdef mutable struct DiagramEditor
     error::String = ""
     inputs::Vector{TextBuffer} = bound_buffers(diagram_bounds(model))
     fixed::Vector{TextBuffer} = fixed_buffers(model)
+    density::Int = 15
+    mode::Int32 = 2
+    seeds::Path = Point[]
+    field::Bool = true
+    trajectory::Bool = true
 end
 
 function refresh_diagram!(ed)
+    empty!(ed.seeds)
     ed.inputs = bound_buffers(diagram_bounds(ed.model))
     ed.fixed = fixed_buffers(ed.model)
     ed.error = ""
@@ -92,5 +98,14 @@ function diagram_controls!(ui, ed, input!::F) where {F}
         ui_label!(ui, "Sample limit reached. Zoom in."; color=COLORS[3])
     elseif isempty(d.stable) && isempty(d.unstable) && isempty(d.inconclusive)
         ui_label!(ui, "No isolated roots detected in view.")
+    end
+    density_control!(ui, ed)
+    ed.field = ui_toggle!(ui, widget_id("diagram_field"), "Direction field", ed.field)
+    ed.trajectory = ui_toggle!(ui, widget_id("diagram_orbit"), "Trajectory", ed.trajectory)
+    orbit_controls!(ui, ed)
+    if ed.trajectory && !isempty(ed.seeds)
+        t = last(diagram_orbits!(model, ed.seeds)).duration
+        time = isfinite(t) ? string(round(t; sigdigits=4)) : "—"
+        ui_label!(ui, "Estimated time: $time")
     end
 end
