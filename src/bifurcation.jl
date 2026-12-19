@@ -1,5 +1,7 @@
 export BIFURCATIONS, Bifurcation, diagram!, diagram_bounds, set_diagram!, select_sweep!
 
+export diagram_field!, diagram_orbits!
+
 const BIFURCATIONS = [
     (name="Supercritical pitchfork", rhs="λ*x-x^3"),
     (name="Saddle-node", rhs="λ-x^2"),
@@ -17,6 +19,14 @@ end
 
 const DiagramKey = Tuple{Int,Bounds,Vector{Float64}}
 
+struct ScalarOrbit
+    path::Path
+    duration::Float64
+end
+
+const FieldSlot = Slot{Tuple{DiagramKey,Int},Vector{Path}}
+const OrbitSlot = Slot{Tuple{DiagramKey,Path},Vector{ScalarOrbit}}
+
 """A scalar equation, one swept parameter and a bounded, per-equation cache."""
 mutable struct Bifurcation
     rhs::String
@@ -25,6 +35,8 @@ mutable struct Bifurcation
     sweep::Int
     xlimits::Point
     cache::Slot{DiagramKey,Diagram}
+    field::FieldSlot
+    orbits::OrbitSlot
 end
 
 function has_y(t)
@@ -55,7 +67,8 @@ function Bifurcation(rhs::String=first(BIFURCATIONS).rhs, previous=nothing)
     end
     limits = isnothing(previous) ? (-2., 2.) : previous.xlimits
     cache = Slot{DiagramKey,Diagram}(nothing, Diagram(Point[], Point[], Point[], false))
-    return Bifurcation(rhs, term, settings, sweep, limits, cache)
+    return Bifurcation(rhs, term, settings, sweep, limits, cache,
+                       FieldSlot(nothing, Path[]), OrbitSlot(nothing, ScalarOrbit[]))
 end
 
 function diagram_bounds(b)
@@ -191,8 +204,127 @@ function sample_diagram(b)
     return paths
 end
 
+diagram_key(b) = (b.sweep, diagram_bounds(b), [p.value for p in b.settings])
+
 """Read-only equilibrium samples in (swept parameter, x) coordinates."""
 function diagram!(b)
-    key = (b.sweep, diagram_bounds(b), [p.value for p in b.settings])
-    return cached!(b.cache, key, sample_diagram, b)
+    return cached!(b.cache, diagram_key(b), sample_diagram, b)
+end
+
+"""Normalized (0, f) arrows, with heads scaled separately on each axis."""
+function diagram_field!(b, density)
+    density in DENSITIES || throw(ArgumentError("Invalid grid density"))
+    key = (diagram_key(b), density)
+    key == b.field.key && return b.field.value
+    a, c, lo, hi = diagram_bounds(b)
+    n = density + 1
+    width, height = (c-a)/(9n), (hi-lo)/(3n)
+    values = [p.value for p in b.settings]
+    arrows = Path[]
+    for p in range(a, c; length=n+1)[2:end-1], x in range(lo, hi; length=n+1)[2:end-1]
+        f = scalar(b, values, p, x)
+        isfinite(f) && !iszero(f) || continue
+        h = copysign(height, f)
+        # Avoid arrows that point through equilibria or undefined regions.
+        left = scalar(b, values, p, x-h)
+        right = scalar(b, values, p, x+h)
+        isfinite(left) && isfinite(right) && sign(left) == sign(f) == sign(right) || continue
+        tip = (p, x+h)
+        push!(arrows, [(p, x-h), tip, (p-width, x+0.4h), tip, (p+width, x+0.4h)])
+    end
+    b.field.key = key
+    b.field.value = arrows
+    return arrows
+end
+
+# At constant p a forward orbit is monotone up to the first zero of f.
+# Scan the clicked slice itself, including zeros without a sign change.
+function flow_limit(b, values, p, x, f, edge)
+    previous = below = abs(f)
+    start = last = x
+    for i in 1:1024
+        y = i == 1024 ? edge : x + (edge-x)*(i/1024)
+        g = scalar(b, values, p, y)
+        isfinite(g) || return (last, true)
+        iszero(g) && return (y, true)
+        if signbit(g) != signbit(f)
+            root = crossing(b, values, p, last, p, y, below * sign(f), g)
+            return (isnothing(root) ? last : root[2], true)
+        end
+        if below <= previous && below < abs(g)
+            root = tangency(b, values, p, min(start,y), max(start,y), min(previous,abs(g)))
+            isnothing(root) || return (root, true)
+        end
+        previous, below = below, abs(g)
+        start, last = last, y
+    end
+    return (edge, false)
+end
+
+# Integrate dt = dx/f along the straight segment. Cluster panels at both
+# ends to resolve slow motion near an unstable start or attracting endpoint.
+function travel_time(b, values, p, x, stop)
+    t = 0.
+    left = x
+    for i in 1:512
+        u = i/512
+        right = x + (stop-x)*(u*u*(3-2u))
+        dx = right-left
+        if !iszero(dx)
+            f = scalar(b, values, p, left+dx/2)
+            isfinite(f) && !iszero(f) && signbit(f) == signbit(dx) || return NaN
+            t += dx/f
+        end
+        left = right
+    end
+    return t
+end
+
+function scalar_orbit(b, values, seed)
+    p, x = seed
+    a, c, lo, hi = diagram_bounds(b)
+    a <= p <= c || return ScalarOrbit(Point[], NaN)
+    f = scalar(b, values, p, x)
+    isfinite(f) || return ScalarOrbit([seed], NaN)
+    iszero(f) && return ScalarOrbit([seed], 0.)
+    edge = f > 0 ? hi : lo
+    distance = edge-x
+    isfinite(distance) && sign(distance) == sign(f) || return ScalarOrbit([seed], 0.)
+    limit, barrier = flow_limit(b, values, p, x, f, edge)
+    gap = barrier ? min(0.015*(hi-lo), abs(limit-x)/4) : 0.
+    stop = limit - copysign(gap, f)
+    t = travel_time(b, values, p, x, stop)
+    isnan(t) && return ScalarOrbit([seed], NaN)
+    # Uniform spatial samples let the portrait renderer space its arrows
+    # independently of the speed. Only sample the visible part after a pan.
+    start = clamp(x, lo, hi)
+    path = Point[]
+    if lo <= stop <= hi && start != stop
+        for y in range(start, stop; length=41)
+            push!(path, (p, y))
+        end
+    end
+    return ScalarOrbit(path, t)
+end
+
+"""Forward orbits at fixed swept parameters, in selection order."""
+function diagram_orbits!(b, seeds::Path)
+    all(validseed, seeds) || throw(ArgumentError(SEED_MESSAGE))
+    key = diagram_key(b)
+    old = b.orbits.key
+    if !isnothing(old) && old[1] == key && old[2] == seeds
+        return b.orbits.value
+    end
+    values = [p.value for p in b.settings]
+    orbits = ScalarOrbit[]
+    for (i, seed) in enumerate(seeds)
+        if !isnothing(old) && old[1] == key && i <= length(old[2]) && old[2][i] == seed
+            push!(orbits, b.orbits.value[i])
+        else
+            push!(orbits, scalar_orbit(b, values, seed))
+        end
+    end
+    b.orbits.key = (key, copy(seeds))
+    b.orbits.value = orbits
+    return orbits
 end
