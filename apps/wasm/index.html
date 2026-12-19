@@ -5,25 +5,42 @@
 <title>PhasePortraitApp.jl · Experimental</title>
 <link rel="icon" href="data:,">
 <style>
-  body { margin:0; background:#101e30; color:#dceafb; display:grid; place-items:center;
-         min-height:100dvh; font:16px system-ui }
-  main { position:relative; width:min(100vw,137.5dvh); container-type:inline-size }
-  canvas { display:block; width:100%; height:auto; touch-action:none }
+  body { margin:0; background:#101e30; color:#dceafb; font:16px system-ui }
+  main { display:flex; flex-direction:row-reverse; justify-content:center; align-items:center;
+         height:100dvh; --height:min(100dvh, 100vw * 800/1100);
+         --controls:max(calc(var(--height) * 360/800), min(40vw, 300px, 100dvh)) }
+  section { position:relative; container-type:inline-size }
+  #portrait { width:min(calc(100vw - var(--controls)), 92.5dvh) }
+  #controls { width:var(--controls); height:min(var(--height), calc(var(--controls) * 800/360)) }
+  @media (orientation:portrait) {
+    main { flex-direction:column; --plot:min(100vw, 54dvh);
+           --height:calc(100dvh - var(--plot) * 800/740);
+           --controls:min(100vw, 460px, var(--height) * 1.1) }
+    #portrait { width:var(--plot) }
+  }
+  canvas { display:block; width:100%; height:auto; touch-action:pinch-zoom }
+  #controls canvas { height:100% }
   #fields { position:absolute; inset:0; pointer-events:none; overflow:clip }
-  input { position:absolute; box-sizing:border-box; pointer-events:auto; padding:0 .7cqw;
-          color:#e5eefb; background:#101a2d; border:1px solid #455872; border-radius:.5cqw;
-          font:1.5cqw system-ui; font-variant-numeric:tabular-nums }
+  input { position:absolute; box-sizing:border-box; pointer-events:auto; padding:0 2.14cqw;
+          color:#e5eefb; background:#101a2d; border:1px solid #455872; border-radius:1.53cqw;
+          font:4.5833cqw system-ui; font-variant-numeric:tabular-nums }
   input:hover { border-color:#7a96b9 }
   input:focus { outline:2px solid #77b4ff; outline-offset:-2px }
-  footer { position:absolute; top:2.5%; right:2.3%; color:#afc2d9;
-           font-size:1.3cqw; pointer-events:none }
+  footer { position:absolute; top:2.5%; right:3.42%; color:#afc2d9;
+           font-size:1.93cqw; pointer-events:none }
   footer strong { color:#6ae0cb; font-weight:500 }
-  #status { position:absolute; max-width:32em; background:#101e30; padding:1em }
+  #status { position:fixed; top:50%; left:50%; transform:translate(-50%,-50%);
+            max-width:32em; background:#101e30; padding:1em }
 </style>
 <main>
-  <canvas width="1100" height="800" aria-label="Interactive phase portrait of a planar system"></canvas>
-  <div id="fields"></div>
-  <footer><strong>Experimental</strong> · WASM</footer>
+  <section id="portrait">
+    <canvas width="740" height="800" aria-label="Interactive phase portrait of a planar system"></canvas>
+    <footer><strong>Experimental</strong> · WASM</footer>
+  </section>
+  <section id="controls">
+    <canvas width="360" height="800" aria-label="Planar system controls"></canvas>
+    <div id="fields"></div>
+  </section>
 </main>
 <div id="status" role="status">Loading the Strata phase portrait…</div>
 <script type="module" src="./host.js"></script>

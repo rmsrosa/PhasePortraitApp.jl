@@ -48,7 +48,9 @@ onmessage = async ({data}) => {
       new Uint8Array(ex.memory.buffer).set(bytes);
       ex.edit(state, data.slot, bytes.length);
     }
-    const orbits = ex.frame(state, data.x ?? -1, data.y ?? -1, data.flags ?? 0, data.wheel ?? 0);
+    const orbits = ex.frame(state, data.x ?? -1, data.y ?? -1, data.flags ?? 0,
+                            data.wheel ?? 0, data.panelHeight);
+    panel.frameHeight = data.panelHeight;
     const pixels = new Uint8ClampedArray(ex.memory.buffer, 0, 1100*800*4).slice();
     const ms = performance.now()-t;
     let samples, parameters, example;

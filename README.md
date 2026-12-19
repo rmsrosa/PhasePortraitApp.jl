@@ -55,8 +55,10 @@ julia --project=apps/strata apps/strata/app.jl --backend=cpu
 ### Experimental static browser build
 
 The [WebAssembly build](apps/wasm/README.md) reuses the Strata view and editor.
-Scroll the left panel to reach the axis limits, layer controls and final
-time. You can also use Tab to move between text fields.
+In portrait orientation the plot sits above the controls. In landscape they
+sit side by side. Rotate the device or resize the window without losing your
+orbits. Swipe vertically or scroll the controls to reach the axes, layers
+and final time. You can also use Tab to move between text fields.
 [GitHub Pages releases](apps/wasm/README.md#github-pages) are manual, so the
 published version can lag behind this checkout.
 

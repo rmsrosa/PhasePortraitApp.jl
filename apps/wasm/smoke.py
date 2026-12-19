@@ -20,7 +20,7 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM"))
-    page = browser.new_page(viewport={"width": 1100, "height": 800})
+    page = browser.new_page(viewport={"width": 1100, "height": 800}, has_touch=True)
     errors = []
     page.on("pageerror", lambda err: errors.append(str(err)))
     page.on("websocket", lambda ws: errors.append(ws.url))
@@ -34,10 +34,11 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     page.context.on("request", check_request)
     page.goto(base + "?test")
     assert page.get_by_text("Experimental").is_visible()
-    page.wait_for_function("document.querySelector('canvas').dataset.frame || "
+    page.wait_for_function("document.querySelector('#portrait canvas').dataset.frame || "
                            "document.querySelector('#status').innerText.startsWith('Unable')")
-    canvas = page.locator("canvas")
-    state = "() => ({...document.querySelector('canvas').dataset})"
+    canvas = page.locator("#portrait canvas")
+    sidebar = page.locator("#controls canvas")
+    state = "() => ({...document.querySelector('#portrait canvas').dataset})"
     print(browser.version, page.evaluate(state), flush=True)
     assert canvas.get_attribute("data-frame"), page.locator("#status").inner_text()
     server.shutdown()
@@ -45,7 +46,7 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     page.context.set_offline(True)
 
     def wait_frame(before):
-        page.wait_for_function("n => Number(document.querySelector('canvas').dataset.frame) > n",
+        page.wait_for_function("n => Number(document.querySelector('#portrait canvas').dataset.frame) > n",
                                arg=int(before["frame"]))
         return page.evaluate(state)
 
@@ -59,7 +60,7 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
         page.wait_for_selector('canvas[data-idle="true"]')
 
     def scroll(dy):
-        canvas.dispatch_event("wheel", {"clientX": 100, "clientY": 400, "deltaY": dy})
+        sidebar.dispatch_event("wheel", {"clientX": 100, "clientY": 400, "deltaY": dy})
         idle()
 
     def field(name):
@@ -113,11 +114,11 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     assert measurements[0]["clockReads"] > 0, measurements
     assert all(m["clockReads"] == 0 for m in measurements[1:]), measurements
     page.mouse.click(810, 330)
-    page.wait_for_function("document.querySelector('canvas').samples[0] !== 2")
+    page.wait_for_function("document.querySelector('#portrait canvas').samples[0] !== 2")
     record()
     assert image != canvas.screenshot()
     page.mouse.click(170, 245)
-    page.wait_for_function("document.querySelector('canvas').parameters[0] !== 1")
+    page.wait_for_function("document.querySelector('#portrait canvas').parameters[0] !== 1")
     record()
     solves = canvas.evaluate("c => c.measurements.filter(m => m.clockReads)")
     print("Frames including a solve", solves)
@@ -205,17 +206,17 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     # Multiple starting points survive a system switch.
     page.mouse.click(34, 697)
     page.mouse.click(680, 420)
-    page.wait_for_function("document.querySelector('canvas').dataset.orbits === '2'")
+    page.wait_for_function("document.querySelector('#portrait canvas').dataset.orbits === '2'")
     select_example(3, [1, 1, 0.3])
     assert canvas.get_attribute("data-orbits") == "2"
     select_example(1, [1])
     page.mouse.click(150, 730)
-    page.wait_for_function("document.querySelector('canvas').dataset.orbits === '0'")
+    page.wait_for_function("document.querySelector('#portrait canvas').dataset.orbits === '0'")
     assert not read()
     # Inspect the drawing itself, away from the label in the side panel.
     def field_pixels():
         return canvas.evaluate("""c => {
-            const data = c.getContext('2d').getImageData(500,100,460,620).data;
+            const data = c.getContext('2d').getImageData(140,100,460,620).data;
             let count = 0;
             for (let i = 0; i < data.length; i += 4)
                 if (data[i] === 101 && data[i+1] === 134 && data[i+2] === 154) count++;
@@ -226,6 +227,67 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     page.mouse.click(34, 575)
     page.wait_for_selector('canvas[data-idle="true"]')
     assert field_pixels() == 0
+
+    # Rotate offline with an orbit and a pending equation edit. Each panel
+    # has its own CSS scale, but the plot keeps its original Strata coordinates.
+    def resize(width, height):
+        page.set_viewport_size({"width": width, "height": height})
+        page.wait_for_function("""() => {
+            const c = document.querySelector('#controls canvas');
+            const r = c.getBoundingClientRect();
+            return Math.abs(c.height - r.height * c.width/r.width) < 1;
+        }""")
+        idle()
+        plot, panel = canvas.bounding_box(), sidebar.bounding_box()
+        for rect in (plot, panel):
+            assert rect["x"] >= -1 and rect["y"] >= -1
+            assert rect["x"] + rect["width"] <= width + 1
+            assert rect["y"] + rect["height"] <= height + 1
+        if height > width:
+            assert plot["y"] + plot["height"] <= panel["y"] + 1
+        else:
+            assert panel["x"] + panel["width"] <= plot["x"] + 1
+        return plot, panel
+
+    plot, panel = resize(390, 844)
+    assert plot["width"] > 370 and panel["width"] > 350
+    page.touchscreen.tap(plot["x"] + 450 * plot["width"]/740, plot["y"] + 330 * plot["height"]/800)
+    idle()
+    assert all(abs(a-b) < 0.04 for a, b in zip(read()[:2], seed, strict=True))
+    mobile = read()
+    box = field("x derivative")
+    rect = box.bounding_box()
+    assert abs(rect["x"] - panel["x"] - 69 * panel["width"]/360) < 1
+    assert abs(rect["y"] - panel["y"] - 107 * panel["width"]/360) < 1
+    # Playwright's portable touchscreen API supports taps only. Chromium
+    # also accepts a swipe starting over an HTML field above the canvas.
+    if browser.browser_type.name == "chromium":
+        session = page.context.new_cdp_session(page)
+        for i in range(6):
+            session.send("Input.dispatchTouchEvent", {
+                "type": "touchStart" if i == 0 else "touchMove",
+                "touchPoints": [{"x": rect["x"] + 15, "y": rect["y"] + 15 - 15*i}],
+            })
+        session.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+        session.detach()
+        idle()
+        assert box.bounding_box()["y"] < rect["y"] - 40
+        scroll(-2000)
+    box.fill("y+")
+    resize(844, 390)
+    assert box.input_value() == "y+" and read() == mobile
+    box.fill("y")
+    box.press("Enter")
+    idle()
+    resize(320, 568)
+    scroll(2000)
+    time_box = field("Final time").bounding_box()
+    assert 0 < time_box["y"] < 568 - time_box["height"]
+    edit("Final time", "0.5")
+    assert canvas.evaluate("c => c.duration") == 0.5
+    resize(1100, 800)
+    assert canvas.evaluate("c => c.duration") == 0.5
+    assert read()[:2] == mobile[:2]
     assert not errors, errors
     browser.close()
 

@@ -23,14 +23,15 @@ function start(n::Int32)
     return Browser(Viewer(system=PhasePortraitApp.DEFAULT_SYSTEM), ui, DrawList(16384), Framebuffer(1100,800))
 end
 
-function frame(b::Browser, x::Float32, y::Float32, flags::Int32, wheel::Float32)
+function frame(b::Browser, x::Float32, y::Float32, flags::Int32, wheel::Float32, panel_height::Float32)
     input = b.ui.input
     input.wheel_y = wheel
     input.mouse_x = x
     input.mouse_y = y
     input.mouse_down = (flags & 1) != 0
     input.mouse_clicked = (flags & 2) != 0
-    render!(b.list, b.viewer, b.ui, 1100f0, 800f0, AppMetrics(); panel! = browser_controls!)
+    panel!(ui, v) = browser_controls!(ui, v, panel_height)
+    render!(b.list, b.viewer, b.ui, 1100f0, 800f0, AppMetrics(); panel!)
     publish_fields(b)
     clear!(b.fb, b.ui.theme.bg)
     execute!(b.fb, b.list, b.ui.atlas)
@@ -74,7 +75,7 @@ _bake_charset!(atlas, UInt32.(collect("ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥ�
 write(joinpath(OUT, "atlas.bin"), encode_glass_atlas(atlas))
 const E = WasmTarget.Entry
 entries = [E(reserve, (Int32,)), E(start, (Int32,)),
-           E(frame, (Browser, Float32, Float32, Int32, Float32)), E(edit, (Browser, Int32, Int32)),
+           E(frame, (Browser, Float32, Float32, Int32, Float32, Float32)), E(edit, (Browser, Int32, Int32)),
            E(samples, (Browser,)), E(example_index, (Browser,)), E(parameters, (Browser,))]
 println("Compiling")
 flush(stdout)
