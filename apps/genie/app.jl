@@ -133,8 +133,9 @@ end
 
     # Commit all four limits together so intermediate ranges never redraw.
     @onchange view_request begin
-        if length(view_request) == 4
-            bounds = viewbounds(accepted, view_request[2], view_request[3], view_request[4])
+        if length(view_request) == 5
+            _, kx, ky, dx, dy = view_request
+            bounds = viewbounds(accepted, kx, ky, dx, dy)
             if !isnothing(bounds)
                 axis_inputs = string.(collect(bounds))
             end

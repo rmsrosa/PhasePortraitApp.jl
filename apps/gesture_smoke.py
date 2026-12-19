@@ -17,9 +17,9 @@ def check_gestures(page, target, rect, bounds_js):
                 (n,i) => Math.abs(n-values[i]) < 0.0001))
         }""", arg=bounds, timeout=15000)
 
-    def wheel(dx, dy, ctrl=False):
+    def wheel(dx, dy, ctrl=False, **keys):
         target.dispatch_event("wheel", {"clientX": x, "clientY": y,
-                                        "deltaX": dx, "deltaY": dy, "ctrlKey": ctrl})
+                                        "deltaX": dx, "deltaY": dy, "ctrlKey": ctrl, **keys})
 
     expect([-3, 3, -4, 4])
     # A burst must accumulate even when the previous render is still pending.
@@ -49,6 +49,33 @@ def check_gestures(page, target, rect, bounds_js):
     wheel(0, 100*math.log(2), True)
     expect([-3, 3, -4, 4])
 
+    # Equal units changes the plot rectangle when just one interval changes.
+    # Read the current rectangle before the next gesture.
+    bounds = [-3, 3, -4, 4]
+
+    def anchor():
+        nonlocal x, y, width, height, u, v
+        left, top, width, height = target.evaluate("""el => {
+            const r = el.plotRect || el.getBoundingClientRect()
+            return [r.left, r.top, r.width, r.height]
+        }""")
+        x, y = round(left + width*0.4), round(top + height*0.4)
+        u, v = (x-left)/width, 1 - (y-top)/height
+
+    def changed(kx, ky, dx=0, dy=0):
+        a, b, c, d = bounds
+        w, h = b-a, d-c
+        a += w*(u - kx*(u + dx/width))
+        c += h*(v - ky*(v - dy/height))
+        bounds[:] = [a, a + w*kx, c, c + h*ky]
+        expect(bounds)
+        # The two scales must still agree, up to CSS pixel rounding.
+        width_px, height_px = target.evaluate("""el => {
+            const r = el.plotRect || el.getBoundingClientRect()
+            return [r.width, r.height]
+        }""")
+        assert math.isclose(width_px/(w*kx), height_px/(h*ky), rel_tol=0.01)
+
     if page.context.browser.browser_type.name == "chromium":
         session = page.context.new_cdp_session(page)
 
@@ -56,13 +83,29 @@ def check_gestures(page, target, rect, bounds_js):
             session.send("Input.dispatchTouchEvent", {"type": event, "touchPoints": [
                 {"x": x+dx, "y": y+dy, "id": i} for i, (dx, dy) in enumerate(points)]})
 
-        # Add the second contact after the first, double the distance and
-        # translate the midpoint 12 pixels right and 14 down.
-        touch("touchStart", [(-28, 0)])
-        touch("touchStart", [(-28, 0), (28, 0)])
-        touch("touchMove", [(-44, 14), (68, 14)])
-        touch("touchEnd", [])
+        def pinch(vx, vy, scale, dx=0, dy=0):
+            anchor()
+            touch("touchStart", [(-vx, -vy)])
+            touch("touchStart", [(-vx, -vy), (vx, vy)])
+            touch("touchMove", [(dx-scale*vx, dy-scale*vy), (dx+scale*vx, dy+scale*vy)])
+            touch("touchEnd", [])
+
+        pinch(28, 0, 1, 18, -16)
+        changed(1, 1, 18, -16)
+        pinch(28, 0, 2)
+        changed(0.5, 1)
+        pinch(0, 28, 2)
+        changed(1, 0.5)
+        pinch(20, -20, 2, 12, 14)
+        changed(0.5, 0.5, 12, 14)
+        pinch(40, 20, 0.5)
+        changed(2, 2 ** (math.atan2(1, 2) / math.atan2(2, 1)))
         session.detach()
-        a -= 3*12/width
-        c += 4*14/height
-        expect([a, a+3, c, c+4])
+
+    # Trackpads that expose only a scalar magnification can use modifiers.
+    anchor()
+    wheel(0, -100*math.log(2), True, shiftKey=True)
+    changed(0.5, 1)
+    anchor()
+    wheel(0, 100*math.log(2), True, altKey=True)
+    changed(1, 2)
