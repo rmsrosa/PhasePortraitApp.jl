@@ -39,6 +39,7 @@ end
 
 function parse_limits(lower, upper)
     lo, hi = tryparse(Float64, lower), tryparse(Float64, upper)
+    (isnothing(lo) || isnothing(hi)) && return nothing
     return valid_limits(lo, hi) ? (lo, hi) : nothing
 end
 
@@ -183,6 +184,8 @@ function cached!(slot, key, compute, p)
     end
     return slot.value
 end
+
+include("bifurcation.jl")
 
 # Retain only the active initial points. Adding one point costs one solve.
 function orbits!(cache, p, seeds)
