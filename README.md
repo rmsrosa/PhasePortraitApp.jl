@@ -1,7 +1,7 @@
 # PhasePortraitApp.jl
 
-Explore two-dimensional autonomous systems in a browser or a native Strata
-window. All versions use the same Julia engine and start with the
+Explore planar phase portraits and scalar bifurcation diagrams in a browser
+or a native Strata window. All versions use the same Julia engine and start with the
 Van der Pol oscillator.
 
 ```math
@@ -98,6 +98,34 @@ by first appearance across the two fields.
   nesting to 64 levels. Incomplete expressions and unsupported syntax keep
   the last valid portrait.
 
+## Bifurcation diagrams
+
+Choose **Bifurcation diagram** at the top of the controls. For the scalar
+equation `x′ = f(x, λ)`, the horizontal axis is the parameter and the
+vertical axis is the equilibrium value of x. Switching back to **Phase
+portrait** restores your equations, axes and starting points.
+
+Start with the supercritical pitchfork `λ*x-x^3`. For λ < 0 the origin is
+stable. For λ > 0 it is unstable and two stable equilibria appear at
+x = ±√λ. The other examples are a saddle-node, a transcritical bifurcation,
+a subcritical pitchfork and an imperfect pitchfork.
+
+1. Edit the right-hand side and press **Enter**, **Tab** or **Apply equation**.
+   Use the [equation syntax](#equation-syntax) with x and at least one
+   parameter. The planar variable y is unavailable in this view.
+2. Choose **Sweep parameter** and set its minimum and maximum. Set the
+   vertical x limits or pan and zoom directly on the diagram.
+3. For `λ*x-x^3+a`, sweep λ and change **Fixed a** to see the broken
+   symmetry. Switch to a to sweep it at fixed λ. Each parameter retains
+   its own sweep interval and fixed value.
+
+The diagram samples equilibria where f vanishes. A negative derivative
+with respect to x indicates linear stability and a positive one indicates
+instability. **Inconclusive linearization** marks a flat, poorly resolved
+or otherwise ambiguous slope. These points can include bifurcations but
+do not establish that one occurs. Nonlinear stability can require
+additional analysis.
+
 ## Navigating the plot
 
 Move two fingers together to pan. Spread them to zoom in or pinch them
@@ -178,6 +206,15 @@ invalidate the sampled field, nullclines and fixed points. Changing an
 equation or a parameter value invalidates every layer. A hidden layer is
 computed only when requested again. Each frontend
 handles its own screen coordinates, input events and drawing.
+
+`src/bifurcation.jl` reuses the arithmetic parser and evaluates the scalar
+equation directly. It scans a 401 × 401 grid in both directions, refines
+sign changes by bisection and checks local minima of |f| along x for
+repeated roots. It compares finite differences at two scales for stability.
+The result is cached until the equation, sweep, limits or fixed values
+change. A warning appears if the 6,000-sample display budget is reached.
+Close branches, isolated roots, discontinuities and very narrow folds
+can be missed or misclassified. Zoom in to resample a smaller region.
 
 ## Interface tests
 

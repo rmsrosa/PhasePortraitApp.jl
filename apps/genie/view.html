@@ -1,8 +1,45 @@
 <main id="studio">
-  <small>PHASE PORTRAIT</small>
-  <h1>{{title_text}}</h1>
+  <nav aria-label="Analysis">
+    <button :aria-pressed="!diagram_mode" v-on:click="diagram_mode = false">Phase portrait</button>
+    <button :aria-pressed="diagram_mode" v-on:click="diagram_mode = true">Bifurcation diagram</button>
+  </nav>
+  <h1>{{diagram_mode ? scalar_title : title_text}}</h1>
   <section>
-    <aside>
+    <aside v-if="diagram_mode" id="diagram">
+      <select aria-label="Bifurcation examples" v-on:change="e => { scalar_command = ['example', e.target.value]; e.target.value = '' }">
+        <option value="" disabled selected>Load example…</option>
+        <option v-for="(name,i) in scalar_examples" :value="i+1">{{name}}</option>
+      </select>
+      <label class="scalar">x′ =
+        <input id="scalar" aria-label="Scalar derivative" type="text" maxlength="256" v-model="scalar_rhs"
+               v-on:change="e => scalar_command = ['apply', scalar_rhs]"
+               v-on:keydown.enter="e => e.target.blur()" spellcheck="false">
+      </label>
+      <button class="clear" v-on:click="scalar_command = ['apply', scalar_rhs]">Apply equation</button>
+      <div role="alert">{{scalar_error}}</div>
+      <h3><label for="sweep">Sweep parameter</label></h3>
+      <select id="sweep" :value="sweep_index" v-on:change="e => scalar_command = ['sweep', e.target.value]">
+        <option v-for="(name,i) in scalar_names" :value="i+1">{{name}}</option>
+      </select>
+      <div class="pairs">
+        <label v-for="(label,i) in [scalar_names[sweep_index-1]+' min', scalar_names[sweep_index-1]+' max', 'x min', 'x max']">
+          {{label}}<input type="number" step="any" :value="scalar_inputs[i]"
+              v-on:input="e => scalar_inputs = scalar_inputs.with(i, e.target.value)">
+        </label>
+      </div>
+      <template v-for="(name,i) in scalar_names">
+        <label v-if="i+1!==sweep_index">Fixed {{name}}
+          <input type="number" step="any" :value="scalar_inputs[i+4]"
+                 v-on:input="e => scalar_inputs = scalar_inputs.with(i+4, e.target.value)">
+        </label>
+      </template>
+      <div role="alert">{{diagram_message}}</div>
+      <h3>Equilibria</h3>
+      <div style="color:#087961">● Stable</div>
+      <div style="color:#cc452c">● Unstable</div>
+      <div style="color:#7851aa">● Inconclusive linearization</div>
+    </aside>
+    <aside v-show="!diagram_mode">
       <select id="examples" aria-label="Examples" v-on:change="e => { command = ['example', e.target.value]; e.target.value = '' }">
         <option value="" disabled selected>Load example…</option>
         <option v-for="(name,i) in examples" :value="i+1">{{name}}</option>
@@ -57,8 +94,9 @@
     </aside>
     <article>
       <div id="chart"><!--chart--></div>
-      <footer>Click to set a starting point · {{starts.length / 2}} selected · <b style="color:#bd315a">◆ Fixed point</b>
-        <div class="zoom-hint">{{equal ? 'Turn off Equal x and y units for directional zoom' : 'Hold X or Y while pinching · Option/Alt + scroll to zoom by direction'}}</div>
+      <footer><span v-if="diagram_mode">Equilibria · Hover for coordinates</span>
+        <span v-else>Click to set a starting point · {{starts.length / 2}} selected · <b style="color:#bd315a">◆ Fixed point</b></span>
+        <div class="zoom-hint">{{!diagram_mode && equal ? 'Turn off Equal x and y units for directional zoom' : 'Hold X or Y while pinching · Option/Alt + scroll to zoom by direction'}}</div>
       </footer>
     </article>
   </section>

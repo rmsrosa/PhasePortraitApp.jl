@@ -8,7 +8,11 @@ const COLORS = (rgba(101,134,154), rgba(54,211,177), rgba(252,167,85))
 const ORBIT_COLORS = (rgba(159,164,255), rgba(189,222,96), rgba(215,147,255),
                       rgba(90,195,255), rgba(247,222,148))
 
+include("bifurcation.jl")
+
 Base.@kwdef mutable struct Viewer
+    screen::Int32 = 1
+    diagram::DiagramEditor = DiagramEditor()
     cache::Cache = Cache()
     system::PlanarSystem = PlanarSystem(first(EXAMPLES).rhs)
     settings::Vector{Parameter} = copy(first(EXAMPLES).params)
@@ -31,12 +35,19 @@ Base.@kwdef mutable struct Viewer
     failed::Bool = false
 end
 
+plot_bounds(v) = v.screen == 1 ? v.bounds : diagram_bounds(v.diagram.model)
+equal_units(v) = v.screen == 1 && v.equal
+
 function navigate!(v, kx, ky, dx, dy)
-    limits = viewbounds(v.bounds, kx, ky, dx, dy)
+    limits = viewbounds(plot_bounds(v), kx, ky, dx, dy)
     isnothing(limits) && return
-    v.bounds = limits
-    for i in eachindex(limits)
-        v.inputs[i] = TextBuffer(string(limits[i]))
+    if v.screen == 1
+        v.bounds = limits
+        v.inputs = bound_buffers(limits)
+    else
+        model = v.diagram.model
+        set_diagram!(model, limits, [p.value for p in model.settings])
+        v.diagram.inputs = bound_buffers(limits)
     end
     return nothing
 end
@@ -126,8 +137,25 @@ function limits_row!(ui, inputs, i, name, key, input!::F) where {F}
 end
 
 function controls!(ui, v, input!::F = ui_text_input!; height=0f0) where {F}
-    begin_panel!(ui, "Planar system"; width=344f0, height, gap=4f0, padding=Edges(10f0))
-    begin_scroll!(ui, widget_id("controls"); gap=5f0, padding=Edges(4f0))
+    begin_vstack!(ui; width=344f0, height, gap=4f0, padding=Edges(10f0))
+    push_style!(ui; font_sm=13f0)
+    v.screen = ui_segmented!(ui, widget_id("view_mode"), VIEWS, v.screen;
+                             height=ui.theme.panel_header_h - 4f0)
+    pop_style!(ui)
+    begin_scroll!(ui, scroll_id(v); gap=5f0, padding=Edges(4f0))
+    if v.screen == 1
+        portrait_controls!(ui, v, input!)
+    else
+        diagram_controls!(ui, v.diagram, input!)
+        cursor_label!(ui, v)
+    end
+    end_scroll!(ui)
+    end_container!(ui)
+end
+
+scroll_id(v) = v.screen == 1 ? widget_id("controls") : widget_id("diagram_controls")
+
+function portrait_controls!(ui, v, input!::F) where {F}
     editor!(ui, v, input!)
     for (i, p) in enumerate(v.settings)
         value = ui_slider!(ui, widget_id("parameter$i"), p.name, Float32(p.value),
@@ -163,8 +191,6 @@ function controls!(ui, v, input!::F = ui_text_input!; height=0f0) where {F}
     if v.failed && v.trajectory
         ui_label!(ui, "Trajectory unavailable."; color=COLORS[3])
     end
-    end_scroll!(ui)
-    end_container!(ui)
 end
 
 function layer_controls!(ui, v)
@@ -189,7 +215,11 @@ function layer_controls!(ui, v)
     end
     start = isempty(v.seeds) ? "—" : string(round.(last(v.seeds); sigdigits=4))
     ui_label!(ui, "Start: $start")
-    point = cursor_point(viewport(widget_rect(ui, CANVAS), v), v.bounds, ui.input)
+    cursor_label!(ui, v)
+end
+
+function cursor_label!(ui, v)
+    point = cursor_point(viewport(widget_rect(ui, CANVAS), v), plot_bounds(v), ui.input)
     readout = isnothing(point) ? "( , )" : string(round.(point; sigdigits=4))
     ui_label!(ui, "Cursor: $readout")
 end
@@ -197,7 +227,7 @@ end
 function viewport(r, v)
     a,b,c,d = v.bounds
     width, height = r.w - 86, r.h - 64
-    if v.equal
+    if equal_units(v)
         ratio = (b-a) / (d-c)
         if ratio > width / height
             height = width / ratio
@@ -281,22 +311,10 @@ function draw_direction!(list, from, to, px, py, color)
 end
 
 function portrait!(list, v, box, input, interactive, atlas)
-    a,b,c,d = v.bounds
+    a,b,c,d = plot_bounds(v)
     box.w > 0 && box.h > 0 || return
     px(x) = Float32(box.x + (x-a)/(b-a) * box.w)
     py(y) = Float32(box.y + (d-y)/(d-c) * box.h)
-    if interactive && input.mouse_clicked
-        point = cursor_point(box, v.bounds, input)
-        if !isnothing(point)
-            v.mode == 1 && empty!(v.seeds)
-            push!(v.seeds, point)
-        end
-    end
-    system = with_parameters(v.system, [param.value for param in v.settings])
-    p = Portrait(; system, final_time=v.final_time, bounds=v.bounds, density=v.density,
-                 trajectory=v.trajectory, field=v.field, nullclines=v.nullclines, equal=v.equal)
-    layers = layers!(v.cache, p, v.seeds)
-    v.failed = trajectory_failed(p, layers, length(v.seeds))
     draw!(list, box, Fill(rgba(16,30,48)))
     ink = rgba(180,198,218)
     grid = Stroke(rgba(44,64,85), 1f0)
@@ -309,9 +327,36 @@ function portrait!(list, v, box, input, interactive, atlas)
         draw!(list, Line(px(a),py(y),px(b),py(y)), grid)
         label(px(a)-50, py(y)-5, string(round(y; sigdigits=4)))
     end
-    label(px(b)+18,py(c)-5,"x")
-    label(px(a)-4,py(d)-19,"y")
+    model = v.diagram.model
+    xlabel = v.screen == 1 ? "x" : model.settings[model.sweep].name
+    if v.screen == 2 && length(xlabel) > 1
+        label(px(a)+40, py(d)-24, "Parameter " * xlabel)
+    else
+        label(px(b)+12, py(c)-5, xlabel)
+    end
+    label(px(a)-4, py(d)-19, v.screen == 1 ? "y" : "x")
     set_clip!(list, box.x,box.y,box.w,box.h)
+    if v.screen == 2
+        samples = diagram!(model)
+        for (i, points) in enumerate((samples.stable, samples.unstable, samples.inconclusive))
+            for (p, x) in points
+                draw!(list, Circle(px(p), py(x), i == 3 ? 4f0 : 1.8f0), Fill(BRANCH_COLORS[i]))
+            end
+        end
+        return
+    end
+    if interactive && input.mouse_clicked
+        point = cursor_point(box, v.bounds, input)
+        if !isnothing(point)
+            v.mode == 1 && empty!(v.seeds)
+            push!(v.seeds, point)
+        end
+    end
+    system = with_parameters(v.system, [param.value for param in v.settings])
+    p = Portrait(; system, final_time=v.final_time, bounds=v.bounds, density=v.density,
+                 trajectory=v.trajectory, field=v.field, nullclines=v.nullclines, equal=v.equal)
+    layers = layers!(v.cache, p, v.seeds)
+    v.failed = trajectory_failed(p, layers, length(v.seeds))
     for path in layers.field
         draw_path!(list, path, v.bounds, px, py, COLORS[1], 1f0)
     end
@@ -347,7 +392,8 @@ function render!(list, v, ui, width, height, metrics; panel! = controls!)
     begin_frame!(ui, Rect(0f0,0f0,width,height), 0.016f0)
     begin_hstack!(ui; padding=Edges(12f0), weight=1f0)
     panel!(ui, v)
-    begin_panel!(ui, "Phase portrait    /    Click to set the initial point"; weight=1f0)
+    title = v.screen == 1 ? "Phase portrait    /    Click to set the initial point" : "Bifurcation diagram    /    Equilibria"
+    begin_panel!(ui, title; weight=1f0)
     ui_canvas!(ui, CANVAS; width=200f0, height=200f0, weight=1f0)
     end_container!(ui)
     end_container!(ui)

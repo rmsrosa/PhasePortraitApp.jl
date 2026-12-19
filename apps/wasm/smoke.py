@@ -310,6 +310,62 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     assert read() == cached
     assert canvas.get_attribute("data-orbits") == "1"
     assert canvas.evaluate("(c,i) => c.measurements.slice(i).every(m => !m.clockReads)", before)
+
+    # The scalar editor and diagram are independent of the portrait cache.
+    resize(1100, 800)
+    old_bounds = canvas.evaluate("c => c.bounds")
+    page.mouse.click(260, 40)
+    field("Scalar derivative").wait_for()
+    idle()
+    assert field("Scalar derivative").input_value() == "λ*x-x^3"
+    assert canvas.evaluate("c => c.bounds") == [-2, 2, -2, 2]
+
+    def branch_at(parameter, x, color):
+        return canvas.evaluate("""(c, [p, x, color]) => {
+            const [a,b,l,h] = c.bounds, r = c.plotRect
+            const u = Math.round(r.left - c.getBoundingClientRect().left + r.width*(p-a)/(b-a))
+            const v = Math.round(r.top - c.getBoundingClientRect().top + r.height*(h-x)/(h-l))
+            const pixels = c.getContext('2d').getImageData(u-2,v-2,5,5).data
+            for (let i=0; i<pixels.length; i+=4)
+                if (color.every((value,j) => Math.abs(pixels[i+j] - value) < 3)) return true
+            return false
+        }""", [parameter, x, color])
+
+    stable, unstable = [54,211,177], [255,139,110]
+    assert branch_at(1, 1, stable) and branch_at(1, -1, stable)
+    assert branch_at(1, 0, unstable) and branch_at(-1, 0, stable)
+    assert branch_at(0, 0, [254,214,105])
+    page.mouse.click(170, 80)
+    page.wait_for_selector("#fields[hidden]", state="attached")
+    page.mouse.click(170, 185)
+    idle()
+    assert field("Scalar derivative").input_value() == "λ-x^2"
+    assert branch_at(1, -1, unstable)
+    edit("Scalar derivative", "a*x-b")
+    field("Fixed b").wait_for()
+    page.mouse.click(165, 225)
+    page.wait_for_selector("#fields[hidden]", state="attached")
+    page.mouse.click(165, 295)
+    idle()
+    edit("Fixed a", "-2")
+    edit("b minimum", "-5")
+    assert canvas.evaluate("c => c.bounds") == [-5, 2, -2, 2]
+    assert branch_at(1, -0.5, stable)
+    edit("b minimum", "")
+    edit("Scalar derivative", "y+b")
+    assert canvas.evaluate("c => c.bounds") == [-5, 2, -2, 2]
+    assert branch_at(1, -0.5, stable)
+    edit("b minimum", "-5")
+    edit("Scalar derivative", "a*x-b")
+    resize(390, 844)
+    assert field("Fixed a").input_value() == "-2"
+    panel = sidebar.bounding_box()
+    scale = panel["width"]/360
+    page.touchscreen.tap(panel["x"] + 90*scale, panel["y"] + 40*scale)
+    field("y derivative").wait_for()
+    idle()
+    assert canvas.evaluate("c => c.bounds") == old_bounds
+    assert read() == cached
     assert not errors, errors
     browser.close()
 

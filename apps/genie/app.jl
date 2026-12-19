@@ -53,7 +53,38 @@ function figure_for(s, p, seeds, cache)
     return Dict{String,Any}("data"=>data, "layout"=>layout)
 end
 
+function diagram_figure(model, d)
+    a, b, c, e = diagram_bounds(model)
+    name = model.settings[model.sweep].name
+    branch(path, name, color, size) =
+        (; x=first.(path), y=last.(path), name, type="scatter", mode="markers", marker=(; color, size))
+    data = Any[branch(d.stable, "Stable", "#087961", 4),
+               branch(d.unstable, "Unstable", "#cc452c", 4),
+               branch(d.inconclusive, "Inconclusive", "#7851aa", 9)]
+    axis(lo, hi, label) = (; range=[lo,hi], title=(text=label,), fixedrange=true,
+                             gridcolor="#e3ebf0", zerolinecolor="#8399aa")
+    layout = (; xaxis=axis(a,b,name), yaxis=axis(c,e,"x"), margin=(l=56,r=25,t=20,b=52),
+              showlegend=false, hovermode="closest", dragmode=false, autosize=true)
+    return Dict{String,Any}("data"=>data, "layout"=>layout)
+end
+
+function diagram_fields(b)
+    return [string.(collect(diagram_bounds(b))); [string(p.value) for p in b.settings]]
+end
+
 @app Explorer begin
+    @in diagram_mode = false
+    @private scalar = Bifurcation()
+    @in scalar_command = String[]
+    @out scalar_examples = [e.name for e in BIFURCATIONS]
+    @out scalar_title = first(BIFURCATIONS).name
+    @out scalar_rhs = first(BIFURCATIONS).rhs
+    @out scalar_names = ["λ"]
+    @out sweep_index = 1
+    @in scalar_inputs = diagram_fields(Bifurcation())
+    @out scalar_error = ""
+    @out diagram_message = ""
+    @private diagram_revision = 0
     @private memo = Cache()
     @private system = PlanarSystem(first(EXAMPLES).rhs)
     @private settings = copy(first(EXAMPLES).params)
@@ -131,20 +162,80 @@ end
         revision += 1
     end
 
-    # Commit all four limits together so intermediate ranges never redraw.
+    @onchange scalar_command begin
+        length(scalar_command) == 2 || return
+        action, value = scalar_command
+        if action == "example"
+            i = tryparse(Int, value)
+            i in eachindex(BIFURCATIONS) || return
+            example = BIFURCATIONS[i]
+            scalar = Bifurcation(example.rhs)
+            scalar_title = example.name
+        elseif action == "apply"
+            try
+                scalar = Bifurcation(value, scalar)
+            catch err
+                err isa ArgumentError || rethrow()
+                scalar_error = err.msg
+                return
+            end
+            scalar_title = "Custom equation"
+        elseif action == "sweep"
+            i = tryparse(Int, value)
+            i in eachindex(scalar.settings) || return
+            select_sweep!(scalar, i)
+        else
+            return
+        end
+        scalar_error = ""
+        scalar_rhs = scalar.rhs
+        scalar_names = [p.name for p in scalar.settings]
+        sweep_index = scalar.sweep
+        scalar_inputs = diagram_fields(scalar)
+        diagram_revision += 1
+    end
+
+    # Tag gestures with their originating view, even across a mode switch.
     @onchange view_request begin
-        if length(view_request) == 5
-            _, kx, ky, dx, dy = view_request
-            bounds = viewbounds(accepted, kx, ky, dx, dy)
-            if !isnothing(bounds)
-                axis_inputs = string.(collect(bounds))
+        if length(view_request) == 6
+            _, mode, kx, ky, dx, dy = view_request
+            if mode == diagram_mode
+                bounds = viewbounds(diagram_mode ? diagram_bounds(scalar) : accepted, kx, ky, dx, dy)
+                if !isnothing(bounds)
+                    if diagram_mode
+                        scalar_inputs = [string.(collect(bounds)); scalar_inputs[5:end]]
+                    else
+                        axis_inputs = string.(collect(bounds))
+                    end
+                end
             end
             view_ack += 1
         end
     end
 
-    @onchange isready, revision, time_input, axis_inputs, starts, density, trajectory, field, nullclines, equal begin
-        isready || return
+    @onchange isready, diagram_mode, diagram_revision, scalar_inputs begin
+        isready && diagram_mode || return
+        length(scalar_inputs) == 4 + length(scalar.settings) || return
+        limits = parsebounds(scalar_inputs[1:4])
+        values = [something(tryparse(Float64, text), NaN) for text in scalar_inputs[5:end]]
+        valid = !isnothing(limits) && set_diagram!(scalar, limits, values)
+        d = diagram!(scalar)
+        diagram_message = if isnothing(limits)
+            PhasePortraitApp.BOUNDS_MESSAGE
+        elseif !valid
+            "Use finite fixed values."
+        elseif d.truncated
+            "Sample limit reached. Zoom in."
+        elseif isempty(d.stable) && isempty(d.unstable) && isempty(d.inconclusive)
+            "No isolated roots detected in view."
+        else
+            ""
+        end
+        figure = diagram_figure(scalar, d)
+    end
+
+    @onchange isready, diagram_mode, revision, time_input, axis_inputs, starts, density, trajectory, field, nullclines, equal begin
+        isready && !diagram_mode || return
         if !iseven(length(starts)) || !all(isfinite, starts)
             message = PhasePortraitApp.SEED_MESSAGE
             return
@@ -177,7 +268,7 @@ end
 
 # Navigation already coalesces input and waits for each acknowledgement.
 # Stipple's default 300 ms debounce would add that delay to every round trip.
-@debounce Explorer view_request 0
+@debounce Explorer (view_request, diagram_mode, scalar_command, scalar_inputs) 0
 
 # Plotly's point-click event snaps to traces. Map the plot background instead.
 @mounted Explorer raw"""
@@ -208,6 +299,7 @@ function coordinates(e) {
     return [x.p2d(u), y.p2d(v)]
 }
 const selectSeed = e => {
+  if (this.diagram_mode) return
   const point = coordinates(e)
   if (point) this.starts = [...(this.multiple ? this.starts : []), ...point]
 }
@@ -229,11 +321,12 @@ let pending = null, busy = false, sequence = 0
 const sendView = () => {
   if (busy || !pending) return
   busy = true
-  this.view_request = [++sequence, ...pending]
+  this.view_request = [++sequence, Number(this.diagram_mode), ...pending]
   pending = null
 }
 this.$watch('view_ack', () => { busy = false; sendView() })
-bindPlotGestures(chart, plotRect, () => this.equal, view => {
+this.$watch('diagram_mode', () => { pending = null })
+bindPlotGestures(chart, plotRect, () => !this.diagram_mode && this.equal, view => {
   pending = pending ? composeViews(pending, view) : view
   sendView()
 }, selectSeed)

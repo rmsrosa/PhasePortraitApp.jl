@@ -232,3 +232,5 @@ end
 end
 
 include("parser.jl")
+
+include("bifurcation.jl")

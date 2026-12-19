@@ -1,6 +1,10 @@
 # Static phase portrait prototype
 
-Choose an example or edit either equation directly. Try `y` and `-κ*x-b*y`
+Switch between **Phase portrait** and [**Bifurcation diagram**](../../README.md#bifurcation-diagrams)
+above the controls. Both views run in the browser worker and keep separate
+equations and axis limits.
+
+In **Phase portrait**, choose an example or edit either equation directly. Try `y` and `-κ*x-b*y`
 to explore a damped oscillator with two adjustable parameters. Press Enter,
 Tab or click outside the field to apply an edit. Invalid input keeps the last
 valid portrait.

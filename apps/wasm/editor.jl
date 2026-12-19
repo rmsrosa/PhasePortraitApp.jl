@@ -22,7 +22,18 @@ function edit(b::Browser, slot::Int32, n::Int32)
         bytes[i] = WasmTarget.linear_mem_load_u8(Int32(i-1))
     end
     buffer = TextBuffer(String(bytes))
-    if slot == 1 || slot == 2
+    # Negative slots are exclusive to the scalar editor.
+    if v.screen == 2
+        ed = v.diagram
+        if slot == -1
+            ed.equation = buffer
+            apply_scalar!(ed)
+        elseif -5 <= slot <= -2
+            ed.inputs[-slot-1] = buffer
+        elseif 1 <= -slot-5 <= length(ed.fixed)
+            ed.fixed[-slot-5] = buffer
+        end
+    elseif slot == 1 || slot == 2
         x, y = v.equations
         v.equations = slot == 1 ? (buffer, y) : (x, buffer)
         apply_equations!(v)
@@ -56,12 +67,27 @@ navigate(b::Browser, kx::Float64, ky::Float64, dx::Float64, dy::Float64) =
 
 function publish_fields(b)
     ui, v = b.ui, b.viewer
-    clip = widget_rect(ui, widget_id("controls"))
+    clip = widget_rect(ui, scroll_id(v))
+    bounds = plot_bounds(v)
     ccall((:panel, "editor"), Cvoid, (Float32, Float32, Int32, Float64, Float64, Float64, Float64, Float64),
-          clip.y, clip.h, ui.overlays.count, v.bounds[1], v.bounds[2], v.bounds[3], v.bounds[4], v.final_time)
+          clip.y, clip.h, ui.overlays.count, bounds[1], bounds[2], bounds[3], bounds[4], v.final_time)
     box = viewport(widget_rect(ui, CANVAS), v)
     ccall((:plot, "editor"), Cvoid, (Float32, Float32, Float32, Float32, Int32),
-          box.x, box.y, box.w, box.h, Int32(v.equal))
+          box.x, box.y, box.w, box.h, Int32(equal_units(v)))
+    if v.screen == 2
+        ed = v.diagram
+        sweep = ed.model.sweep
+        name = ed.model.settings[sweep].name
+        publish_field(ui, widget_id("scalar_rhs"), -1, "Scalar derivative", ed.equation)
+        for (i, label) in enumerate((name * " minimum", name * " maximum", "x minimum", "x maximum"))
+            publish_field(ui, widget_id("diagram_limit$i"), -1-i, label, ed.inputs[i])
+        end
+        for (i, p) in enumerate(ed.model.settings)
+            i == sweep && continue
+            publish_field(ui, widget_id("fixed$i"), -5-i, "Fixed " * p.name, ed.fixed[i])
+        end
+        return nothing
+    end
     publish_field(ui, RHS_IDS[1], 1, "x derivative", v.equations[1])
     publish_field(ui, RHS_IDS[2], 2, "y derivative", v.equations[2])
     for (i, p) in enumerate(v.settings)
