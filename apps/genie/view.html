@@ -38,6 +38,18 @@
       <div style="color:#087961">● Stable</div>
       <div style="color:#cc452c">● Unstable</div>
       <div style="color:#7851aa">● Inconclusive linearization</div>
+      <h3><output>{{diagram_density}} × {{diagram_density}}</output><label for="diagram-density">Grid density</label></h3>
+      <input id="diagram-density" type="range" min="5" max="41" step="1" v-model.number="diagram_density">
+      <label><input type="checkbox" v-model="diagram_field"> Direction field</label>
+      <label><input type="checkbox" v-model="diagram_trajectory"> <b style="color:#3f48be">Trajectory</b></label>
+      <div class="mode">
+        <label><input type="radio" name="diagram-mode" :checked="!diagram_multiple"
+          v-on:change="diagram_multiple = false; diagram_starts = diagram_starts.slice(-2)"> Single trajectory</label>
+        <label><input type="radio" name="diagram-mode" :checked="diagram_multiple"
+          v-on:change="diagram_multiple = true"> Multiple trajectories</label>
+      </div>
+      <button class="clear" v-on:click="diagram_starts = []">Clear orbits</button>
+      <p class="coordinates" v-if="diagram_starts.length">Start: ({{diagram_starts.slice(-2).map(x => Number(x.toPrecision(4))).join(', ')}})<br v-if="diagram_time"><span v-if="diagram_time">Estimated time: {{diagram_time}}</span></p>
     </aside>
     <aside v-show="!diagram_mode">
       <select id="examples" aria-label="Examples" v-on:change="e => { command = ['example', e.target.value]; e.target.value = '' }">
@@ -94,7 +106,7 @@
     </aside>
     <article>
       <div id="chart"><!--chart--></div>
-      <footer><span v-if="diagram_mode">Equilibria · Hover for coordinates</span>
+      <footer><span v-if="diagram_mode">Click to start an orbit · {{diagram_starts.length / 2}} selected · Hover for coordinates</span>
         <span v-else>Click to set a starting point · {{starts.length / 2}} selected · <b style="color:#bd315a">◆ Fixed point</b></span>
         <div class="zoom-hint">{{!diagram_mode && equal ? 'Turn off Equal x and y units for directional zoom' : 'Hold X or Y while pinching · Option/Alt + scroll to zoom by direction'}}</div>
       </footer>

@@ -119,6 +119,16 @@ a subcritical pitchfork and an imperfect pitchfork.
    symmetry. Switch to a to sweep it at fixed λ. Each parameter retains
    its own sweep interval and fixed value.
 
+Click or tap the diagram to start a forward orbit at the selected
+parameter and x. The parameter stays fixed, so both the field and the
+orbit arrows point vertically. For the supercritical pitchfork, try
+(1, 0.25) and (1, 1.75) to approach x = 1 from opposite sides.
+**Multiple trajectories** is selected initially. Choose **Single trajectory**
+to replace the last orbit with each click, or **Clear orbits** to start over.
+Use **Grid density**, **Direction field** and **Trajectory** independently
+of the phase portrait. Changing the equation, example or sweep clears the
+diagram starts. Editing fixed values recalculates their orbits.
+
 The diagram samples equilibria where f vanishes. A negative derivative
 with respect to x indicates linear stability and a positive one indicates
 instability. **Inconclusive linearization** marks a flat, poorly resolved
@@ -215,6 +225,14 @@ The result is cached until the equation, sweep, limits or fixed values
 change. A warning appears if the 6,000-sample display budget is reached.
 Close branches, isolated roots, discontinuities and very narrow folds
 can be missed or misclassified. Zoom in to resample a smaller region.
+
+Each scalar orbit follows the sign of f on the clicked parameter slice.
+It stops at the view boundary or a small distance before the first detected
+equilibrium (up to 1.5% of the vertical span). A start at a zero stays
+stationary. **Estimated time** integrates dx/f along the latest segment
+using midpoint quadrature with finer spacing near its endpoints. This
+estimate can lose accuracy near singularities or very small velocities.
+The spatial scan can miss closely spaced zeros. Zoom in to inspect them.
 
 ## Interface tests
 

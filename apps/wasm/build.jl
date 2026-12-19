@@ -40,13 +40,24 @@ function frame(b::Browser, x::Float32, y::Float32, flags::Int32, wheel::Float32,
         rgba = (p & 0xff00ff00) | ((p >> 16) & 0xff) | ((p & 0xff) << 16)
         WasmTarget.linear_mem_store_i32!(Int32(4(i-1)), reinterpret(Int32, rgba))
     end
-    return Int32(length(b.viewer.cache.orbit.value))
+    v = b.viewer
+    if v.screen == 2
+        return v.diagram.trajectory ? Int32(length(v.diagram.seeds)) : Int32(0)
+    end
+    return Int32(length(v.cache.orbit.value))
 end
 
 function samples(b::Browser)
-    paths = b.viewer.cache.orbit.value
-    isempty(paths) && return Int32(0)
-    path = last(paths)
+    v = b.viewer
+    if v.screen == 2
+        ed = v.diagram
+        ed.trajectory && !isempty(ed.seeds) || return Int32(0)
+        path = last(diagram_orbits!(ed.model, ed.seeds)).path
+    else
+        paths = v.cache.orbit.value
+        isempty(paths) && return Int32(0)
+        path = last(paths)
+    end
     reserve(Int32(16length(path)))
     for (i, (x, y)) in enumerate(path)
         WasmTarget.linear_mem_store_f64!(Int32(16(i-1)), x)

@@ -335,6 +335,38 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     assert branch_at(1, 1, stable) and branch_at(1, -1, stable)
     assert branch_at(1, 0, unstable) and branch_at(-1, 0, stable)
     assert branch_at(0, 0, [254,214,105])
+    assert field_pixels() > 0
+    page.mouse.click(34, 550)
+    idle()
+    assert field_pixels() == 0
+    page.mouse.click(34, 550)
+    idle()
+    assert field_pixels() > 0
+    rect = canvas.evaluate("c => c.plotRect")
+    page.mouse.click(rect["left"] + rect["width"]*0.75, rect["top"] + rect["height"]*0.4375)
+    idle()
+    up = read()
+    assert len(up) > 2 and all(abs(p-1) < 0.01 for p in up[::2])
+    assert up[1] < up[-1] and abs(up[-1]-0.94) < 0.01
+    assert branch_at(up[0], 0.5, [159,164,255])
+    page.touchscreen.tap(rect["left"] + rect["width"]*0.25, rect["top"] + rect["height"]*0.125)
+    idle()
+    down = read()
+    assert canvas.get_attribute("data-orbits") == "2"
+    assert down[1] > down[-1] and abs(down[-1]-0.06) < 0.01
+    assert branch_at(down[0], 1, [189,222,96])
+    page.mouse.click(34, 585)
+    idle()
+    assert not read()
+    page.mouse.click(34, 585)
+    idle()
+    assert read() == down
+    page.mouse.click(34, 614)
+    idle()
+    assert canvas.get_attribute("data-orbits") == "1" and read() == down
+    page.mouse.click(145, 678)
+    idle()
+    assert not read()
     page.mouse.click(170, 80)
     page.wait_for_selector("#fields[hidden]", state="attached")
     page.mouse.click(170, 185)

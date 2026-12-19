@@ -30,3 +30,8 @@ function visible_orbits(cache, seeds, palette)
     return ((path, palette[mod1(i, length(palette))])
             for (i, seed) in enumerate(seeds) for path in cache.solutions[seed])
 end
+
+function diagram_series(orbits, palette)
+    return ((o.path, palette[mod1(i, length(palette))])
+            for (i, o) in enumerate(orbits) if length(o.path) > 1)
+end
