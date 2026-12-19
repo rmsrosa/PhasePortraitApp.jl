@@ -46,6 +46,10 @@ end
 
 @testset "Coordinate scales and validation" begin
     @test parsebounds(("30", "4e2", "-80", "-25")) == (30.,400.,-80.,-25.)
+    @test parsebounds(["-1e-8", "1e-8", "25", "50"]) == (-1e-8, 1e-8, 25., 50.)
+    @test isnothing(parsebounds(["0", "1", "2"]))
+    @test isnothing(parsebounds(["0", "1", "3", "3"]))
+    @test isnothing(parsebounds(["0", "1", "-1e308", "1e308"]))
     for edit in ("", "-", "2e", "NaN", "Inf", "-Inf")
         @test isnothing(parsebounds((edit, "1", "0", "1")))
     end

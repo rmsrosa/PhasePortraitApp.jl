@@ -52,8 +52,11 @@ validseed(seed) = length(seed) == 2 && all(x -> x isa Real && isfinite(Float64(x
 
 """Parse a complete axis edit. A missing result leaves the previous view in use."""
 function parsebounds(fields)
-    limits = map(x -> tryparse(Float64, x), fields)
-    return validbounds(limits) ? Tuple(limits) : nothing
+    length(fields) == 4 || return nothing
+    x = parse_limits(fields[1], fields[2])
+    y = parse_limits(fields[3], fields[4])
+    (isnothing(x) || isnothing(y)) && return nothing
+    return (x..., y...)
 end
 
 valid_final_time(t) = t isa Real && isfinite(t) && t > 0

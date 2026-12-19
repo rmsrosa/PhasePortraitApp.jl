@@ -55,10 +55,36 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     def parameters():
         return canvas.evaluate("c => Array.from(c.parameters)")
 
+    def idle():
+        page.wait_for_selector('canvas[data-idle="true"]')
+
+    def scroll(dy):
+        canvas.dispatch_event("wheel", {"clientX": 100, "clientY": 400, "deltaY": dy})
+        idle()
+
+    def field(name):
+        return page.get_by_label(name, exact=True)
+
+    def edit(name, value, key="Enter"):
+        box = field(name)
+        box.fill(value)
+        if key:
+            box.press(key)
+        else:
+            box.blur()
+        idle()
+
+    def step(name, up):
+        box = field(name).bounding_box()
+        page.mouse.click(box["x"] + box["width"] + 14, box["y"] + (9 if up else 27))
+        idle()
+
     def select_example(index, defaults):
-        # The dropdown starts at y=64, with 30-pixel rows below it.
+        scroll(-2000)
         page.mouse.click(170, 80)
-        page.mouse.click(170, 123 + 30 * (index - 1))
+        page.wait_for_selector("#fields[hidden]", state="attached")
+        # The first row is Custom system, followed by the five examples.
+        page.mouse.click(170, 125 + 30 * index)
         page.wait_for_selector(f'canvas[data-example="{index}"][data-idle="true"]')
         assert parameters() == defaults, (index, parameters())
 
@@ -67,9 +93,10 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     def record(duration=24):
         values = read()
         assert all(map(math.isfinite, values))
-        assert len(values) == 2 * (50 * duration + 1), len(values)
+        assert len(values) == 2 * (math.ceil(duration / 0.02) + 1), len(values)
         example = int(canvas.get_attribute("data-example"))
-        request = [example, *values[:2], duration, *parameters()]
+        rhs = [field(axis + " derivative").input_value() for axis in ("x", "y")]
+        request = [example, *values[:2], duration, *parameters(), *rhs]
         cases.append((request, values))
 
     page.wait_for_selector('canvas[data-idle="true"]')
@@ -89,7 +116,7 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     page.wait_for_function("document.querySelector('canvas').samples[0] !== 2")
     record()
     assert image != canvas.screenshot()
-    page.mouse.click(170, 190)
+    page.mouse.click(170, 245)
     page.wait_for_function("document.querySelector('canvas').parameters[0] !== 1")
     record()
     solves = canvas.evaluate("c => c.measurements.filter(m => m.clockReads)")
@@ -105,7 +132,7 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     # leave the other values (including the Float64 default 0.3) intact.
     for i, x in enumerate((224, 184, 184)):
         before = parameters()
-        page.mouse.click(x, 190 + 45*i)
+        page.mouse.click(x, 245 + 108.5*i)
         page.wait_for_selector('canvas[data-idle="true"]')
         after = parameters()
         assert [a != b for a, b in zip(after, before, strict=True)] == [j == i for j in range(3)]
@@ -115,27 +142,74 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     select_example(1, [1])  # Same parameter vector, different equations
     record()
     assert cases[-1][1] == cases[1][1]
-    # Shorten the integration before switching to an exponentially growing
-    # orbit so the same absolute comparison threshold remains meaningful.
-    page.mouse.click(24, 590)
-    page.wait_for_function("document.querySelector('canvas').samples.length === 102")
-    select_example(5, [])  # Linear saddle, no parameter sliders
+    # A blank or malformed edit must not replace the last valid model.
+    original = read()
+    edit("x derivative", "sin(", "Tab")
+    assert field("y derivative").evaluate("e => document.activeElement === e")
+    assert read() == original
+    edit("x derivative", "y")
+    edit("y derivative", "-κ*x-b*y", None)
+    assert parameters() == [1, 1]
+    assert canvas.get_attribute("data-example") == "0"
+    record()
+    edit("κ minimum", "2")
+    assert parameters() == [2, 1]
+    edit("κ maximum", "1")
+    assert parameters() == [2, 1]
+    edit("κ maximum", "8")
+    step("κ minimum", True)
+    assert parameters() == [3, 1]
+    edit("x derivative", "y-b*x", "Tab")
+    assert parameters() == [1, 3]  # Reordered, preserving values by name.
+    assert float(field("κ maximum").input_value()) == 8
+    record()
+    edit("y derivative", "sqrt(")
+    assert read() == cases[-1][1]
+    field("y derivative").fill("-κ*x")
+    page.mouse.click(160, 195)  # Apply equations
+    idle()
+    record()
+
+    select_example(1, [1])
+    edit("x minimum", "-50")
+    edit("y maximum", "1e2")
+    step("x maximum", True)
+    step("y minimum", False)
+    bounds = [-50, 4, -5, 100]
+    assert canvas.evaluate("c => c.bounds") == bounds
+    for invalid in ("", "2e", "-50", "NaN", "Inf"):
+        edit("x maximum", invalid)
+        assert canvas.evaluate("c => c.bounds") == bounds
+    edit("x maximum", "3")
+    edit("x minimum", "-3")
+    edit("y maximum", "4")
+    edit("y minimum", "-4")
+    assert read() == original
+
+    # Shorten the exponentially growing saddle case to keep the same
+    # absolute error criterion. Exercise the time stepper and invalid edits.
+    scroll(1800)
+    edit("Final time", "0.5")
+    record(duration=0.5)
+    step("Final time", True)
+    record(duration=1.5)
+    edit("Final time", "0")
+    assert canvas.evaluate("c => c.duration") == 1.5
+    edit("Final time", "1")
+    select_example(5, [])
     record(duration=1)
     assert read()[:2] == seed
     select_example(1, [1])
     record(duration=1)
 
-    # The Strata scene has fixed logical dimensions. Exercise the radio
-    # group, time slider, and clear button while the site is offline.
-    page.mouse.click(34, 453)
+    # Multiple starting points survive a system switch.
+    page.mouse.click(34, 697)
     page.mouse.click(680, 420)
     page.wait_for_function("document.querySelector('canvas').dataset.orbits === '2'")
-    page.mouse.click(96, 590)
-    page.wait_for_function("document.querySelector('canvas').samples.length > 102")
     select_example(3, [1, 1, 0.3])
     assert canvas.get_attribute("data-orbits") == "2"
     select_example(1, [1])
-    page.mouse.click(150, 487)
+    page.mouse.click(150, 730)
     page.wait_for_function("document.querySelector('canvas').dataset.orbits === '0'")
     assert not read()
     # Inspect the drawing itself, away from the label in the side panel.
@@ -149,14 +223,14 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
         }""")
 
     assert field_pixels() > 0
-    page.mouse.click(34, 332)
+    page.mouse.click(34, 575)
     page.wait_for_selector('canvas[data-idle="true"]')
     assert field_pixels() == 0
     assert not errors, errors
     browser.close()
 
 # Native reference runs only after the offline browser and HTTP server have stopped.
-requests = "".join(" ".join(map(str, request)) + "\n" for request, _ in cases)
+requests = "".join("\t".join(map(str, request)) + "\n" for request, _ in cases)
 reference = subprocess.run([os.getenv("JULIA", "julia"), "--project=" + str(root),
                             str(root / "reference.jl")], input=requests, text=True,
                            stdout=subprocess.PIPE, check=True)

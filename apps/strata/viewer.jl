@@ -33,8 +33,8 @@ end
 const MODES = ["Single trajectory", "Multiple trajectories"]
 const FIXED_COLOR = rgba(252, 90, 134)
 
-function stepper!(ui, key, buffer)
-    ui_text_input!(ui, widget_id(key), buffer; width=94f0, height=36f0)
+function stepper!(ui, key, buffer, input!)
+    input!(ui, widget_id(key), buffer; width=94f0, height=36f0)
     begin_vstack!(ui; width=24f0, gap=0f0)
     for (delta, icon) in ((1, ICON_CHEVRON_UP), (-1, ICON_CHEVRON_DOWN))
         if ui_button!(ui, widget_id("$key:$delta"), ""; icon, variant=VARIANT_SECONDARY,
@@ -74,7 +74,7 @@ function apply_equations!(v)
         v.system = PlanarSystem(rhs)
     catch err
         err isa ArgumentError || rethrow()
-        v.edit_error = err.msg
+        v.edit_error = err.msg::String
         return
     end
     v.selection = 1
@@ -83,7 +83,7 @@ function apply_equations!(v)
     v.edit_error = ""
 end
 
-function editor!(ui, v)
+function editor!(ui, v, input!)
     selected = ui_dropdown!(ui, widget_id("examples"), v.selection, OPTIONS; width=272f0)
     if selected != v.selection
         v.selection = selected
@@ -92,7 +92,7 @@ function editor!(ui, v)
     for (i, axis) in enumerate(("x", "y"))
         begin_hstack!(ui; height=32f0, gap=4f0)
         ui_label!(ui, "$axis' =")
-        ui_text_input!(ui, RHS_IDS[i], v.equations[i]; width=234f0, height=32f0)
+        input!(ui, RHS_IDS[i], v.equations[i]; width=234f0, height=32f0)
         end_container!(ui)
     end
     apply = ui_button!(ui, widget_id("apply"), "Apply equations"; height=30f0)
@@ -105,23 +105,23 @@ function editor!(ui, v)
     isempty(v.edit_error) || ui_label!(ui, v.edit_error; color=COLORS[3])
 end
 
-function limits_row!(ui, inputs, i, name, key)
+function limits_row!(ui, inputs, i, name, key, input!::F) where {F}
     ui_label!(ui, "$name min                         $name max"; size_px=14f0)
     begin_hstack!(ui; height=36f0, gap=4f0)
     for j in i:i+1
-        inputs[j] = stepper!(ui, "$key$j", inputs[j])
+        inputs[j] = stepper!(ui, "$key$j", inputs[j], input!)
     end
     end_container!(ui)
 end
 
-function controls!(ui, v)
+function controls!(ui, v, input!::F = ui_text_input!) where {F}
     begin_panel!(ui, "Planar system"; width=344f0, gap=4f0, padding=Edges(10f0))
     begin_scroll!(ui, widget_id("controls"); gap=5f0, padding=Edges(4f0))
-    editor!(ui, v)
+    editor!(ui, v, input!)
     for (i, p) in enumerate(v.settings)
         value = ui_slider!(ui, widget_id("parameter$i"), p.name, Float32(p.value),
                            Float32(p.lo), Float32(p.hi); width=260f0)
-        limits_row!(ui, v.ranges, 2i-1, p.name, "parameter_limit")
+        limits_row!(ui, v.ranges, 2i-1, p.name, "parameter_limit", input!)
         span = parse_limits(text_buffer_string(v.ranges[2i-1]), text_buffer_string(v.ranges[2i]))
         if isnothing(span) || !(0 < Float32(span[2]) - Float32(span[1]) < Inf)
             ui_label!(ui, "Use finite, increasing limits."; color=COLORS[3])
@@ -130,8 +130,8 @@ function controls!(ui, v)
         current = value == Float32(p.value) ? p.value : Float64(value)
         v.settings[i] = Parameter(p.name, clamp(current, span...), span...)
     end
-    limits_row!(ui, v.inputs, 1, "x", "limit")
-    limits_row!(ui, v.inputs, 3, "y", "limit")
+    limits_row!(ui, v.inputs, 1, "x", "limit", input!)
+    limits_row!(ui, v.inputs, 3, "y", "limit", input!)
     limits = parsebounds(map(text_buffer_string, v.inputs))
     if isnothing(limits)
         ui_label!(ui, "Use finite, increasing limits."; color=COLORS[3])
@@ -141,7 +141,7 @@ function controls!(ui, v)
     layer_controls!(ui, v)
     begin_hstack!(ui; height=36f0, gap=4f0)
     ui_label!(ui, "Final time")
-    v.time_input = stepper!(ui, "final_time", v.time_input)
+    v.time_input = stepper!(ui, "final_time", v.time_input, input!)
     end_container!(ui)
     requested_time = parse_final_time(text_buffer_string(v.time_input))
     if isnothing(requested_time)
