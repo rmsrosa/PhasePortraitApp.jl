@@ -114,8 +114,8 @@ function limits_row!(ui, inputs, i, name, key, input!::F) where {F}
     end_container!(ui)
 end
 
-function controls!(ui, v, input!::F = ui_text_input!) where {F}
-    begin_panel!(ui, "Planar system"; width=344f0, gap=4f0, padding=Edges(10f0))
+function controls!(ui, v, input!::F = ui_text_input!; height=0f0) where {F}
+    begin_panel!(ui, "Planar system"; width=344f0, height, gap=4f0, padding=Edges(10f0))
     begin_scroll!(ui, widget_id("controls"); gap=5f0, padding=Edges(4f0))
     editor!(ui, v, input!)
     for (i, p) in enumerate(v.settings)

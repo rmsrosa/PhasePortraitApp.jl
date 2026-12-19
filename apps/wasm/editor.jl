@@ -4,7 +4,13 @@ function browser_input!(ui, id, buffer; width, height)
     ui_canvas!(ui, id; width, height, weight=0f0)
 end
 
-browser_controls!(ui, v) = controls!(ui, v, browser_input!)
+# The shared horizontal stack stretches its children to the plot height.
+# A vertical stack lets the panel keep its own height inside the 12px padding.
+function browser_controls!(ui, v, frame_height)
+    begin_vstack!(ui; width=344f0)
+    controls!(ui, v, browser_input!; height=frame_height - 24f0)
+    end_container!(ui)
+end
 
 # Field slots 1–2 are equations, 3–6 are axis limits, 7 is final time,
 # and each parameter adds two consecutive slots in discovery order.

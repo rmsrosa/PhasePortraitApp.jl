@@ -1,5 +1,8 @@
-const canvas = document.querySelector('canvas');
+const canvas = document.querySelector('#portrait canvas');
 const context = canvas.getContext('2d', {alpha: false});
+const controls = document.querySelector('#controls');
+const sidebar = controls.querySelector('canvas');
+const panelContext = sidebar.getContext('2d', {alpha: false});
 const fields = document.querySelector('#fields');
 const status = document.querySelector('#status');
 const worker = new Worker('./worker.js');
@@ -19,6 +22,17 @@ function problem(error) {
 }
 worker.onerror = problem;
 
+// Send the available height in Strata pixels. Both panels still belong to
+// one viewer, so resizing never reloads the model or resets the editor.
+function panelHeight() {
+  const {width, height} = controls.getBoundingClientRect();
+  return Math.max(320, Math.min(canvas.height, Math.round(height * sidebar.width / width)));
+}
+let height = panelHeight();
+function post(action) {
+  worker.postMessage({...action, panelHeight:height});
+}
+
 function send() {
   if (busy) return;
   if (actions.length) {
@@ -26,11 +40,11 @@ function send() {
     const action = actions.shift();
     // Repeat only pointer state during animation, never a wheel or text edit.
     pointerPosition = {x:action.x, y:action.y, flags:action.flags};
-    worker.postMessage(action);
+    post(action);
   } else if (settling && !pointerPosition.flags) {
     settling--;
     busy = true;
-    worker.postMessage(pointerPosition);
+    post(pointerPosition);
   } else {
     canvas.dataset.idle = 'true';
   }
@@ -38,7 +52,12 @@ function send() {
 
 worker.onmessage = ({data}) => {
   if (data.error) return problem(data.error);
-  context.putImageData(new ImageData(data.pixels, canvas.width, canvas.height), 0, 0);
+  // Split in the gutter of Strata's 1100 × 800 frame. Each canvas clips the
+  // same ImageData, avoiding a second render and a copy of the pixel buffer.
+  const frame = new ImageData(data.pixels, sidebar.width + canvas.width, canvas.height);
+  if (sidebar.height !== data.panel.frameHeight) sidebar.height = data.panel.frameHeight;
+  panelContext.putImageData(frame, 0, 0);
+  context.putImageData(frame, -sidebar.width, 0);
   syncInputs(data.panel);
   if (!frames) canvas.dataset.startup = performance.now() - started;
   status.hidden = true;
@@ -57,7 +76,14 @@ worker.onmessage = ({data}) => {
   busy = false;
   send();
 };
-worker.postMessage({init:true, test:location.search === '?test'});
+post({init:true, test:location.search === '?test'});
+new ResizeObserver(() => {
+  const next = panelHeight();
+  if (next === height) return;
+  height = next;
+  settling = 10;
+  enqueue({});
+}).observe(controls);
 
 function enqueue(action) {
   canvas.dataset.idle = 'false';
@@ -70,9 +96,9 @@ function enqueue(action) {
 const inputs = new Map();
 function syncInputs({top, height, overlays, fields:layout}) {
   fields.hidden = overlays > 0;
-  const horizontal = x => 100*x/canvas.width + '%';
-  const vertical = y => 100*y/canvas.height + '%';
-  fields.style.clipPath = `inset(${vertical(top)} 0 ${vertical(canvas.height-top-height)} 0)`;
+  const horizontal = x => 100*x/sidebar.width + '%';
+  const vertical = y => 100*y/sidebar.height + '%';
+  fields.style.clipPath = `inset(${vertical(top)} 0 ${vertical(sidebar.height-top-height)} 0)`;
   const active = new Set();
   let previous = null;
   for (const {slot, x, y, w, h, label, value} of layout) {
@@ -119,32 +145,84 @@ function scrollPanel(dy) {
   // Strata interprets one wheel unit as 36 logical pixels.
   const last = actions.at(-1);
   if (last?.wheel) last.wheel -= dy/36;
-  else enqueue({x:160, y:400, wheel:-dy/36});
+  else enqueue({x:160, y:150, wheel:-dy/36});
 }
 
-document.querySelector('main').addEventListener('wheel', e => {
-  const rect = canvas.getBoundingClientRect();
-  if (e.ctrlKey || (e.clientX-rect.left)*canvas.width/rect.width > 356) return;
+controls.addEventListener('wheel', e => {
+  if (e.ctrlKey) return;
   e.preventDefault();
-  const scale = e.deltaMode === 1 ? 36 : e.deltaMode === 2 ? 716 : canvas.height/rect.height;
+  const scale = e.deltaMode === 1 ? 36 : e.deltaMode === 2 ? sidebar.height :
+                sidebar.height / sidebar.getBoundingClientRect().height;
   scrollPanel(e.deltaY * scale);
 }, {passive:false});
 
-function pointer(e, flags) {
-  if (!e.isPrimary) return;
-  const r = canvas.getBoundingClientRect();
-  const x = (e.clientX-r.left)*canvas.width/r.width;
-  const y = (e.clientY-r.top)*canvas.height/r.height;
-  // Coalesce motion, always preserve press and release edges.
-  if (e.type === 'pointermove' && actions.at(-1)?.move) actions.pop();
-  if (e.type === 'pointerup') settling = 10;
-  enqueue({x, y, flags, move:e.type === 'pointermove'});
+// HTML inputs sit above the canvas. Keep taps and horizontal text selection
+// native, but let a vertical swipe continue scrolling through the form.
+let fieldTouch;
+fields.addEventListener('touchstart', e => {
+  fieldTouch = e.touches.length === 1 ? e.touches[0] : null;
+}, {passive:true});
+fields.addEventListener('touchmove', e => {
+  if (!fieldTouch || e.touches.length !== 1) return;
+  const point = e.touches[0];
+  const dy = fieldTouch.clientY - point.clientY;
+  if (Math.abs(dy) <= Math.abs(fieldTouch.clientX - point.clientX)) return;
+  e.preventDefault();
+  scrollPanel(dy * sidebar.height / sidebar.getBoundingClientRect().height);
+  fieldTouch = point;
+}, {passive:false});
+
+function position(e) {
+  const target = e.currentTarget;
+  const r = target.getBoundingClientRect();
+  return {
+    x:(e.clientX-r.left)*target.width/r.width + (target === canvas ? sidebar.width : 0),
+    y:(e.clientY-r.top)*target.height/r.height
+  };
 }
-canvas.onpointerdown = e => {
-  if (e.button !== 0) return;
-  if (fields.contains(document.activeElement)) document.activeElement.blur();
-  canvas.setPointerCapture(e.pointerId);
-  pointer(e, 3);
-};
-canvas.onpointerup = canvas.onpointercancel = e => pointer(e, 0);
-canvas.onpointermove = canvas.onpointerleave = e => pointer(e, e.buttons & 1);
+
+function pointer(point, flags, move=false) {
+  // Coalesce motion, always preserve press and release edges.
+  if (move && actions.at(-1)?.move) actions.pop();
+  enqueue({...point, flags, move});
+}
+
+// Wait for the gesture direction before operating a control. A vertical
+// swipe scrolls even when it starts over a slider or a toggle.
+let touch;
+for (const target of [sidebar, canvas]) {
+  target.onpointerdown = e => {
+    if (!e.isPrimary || e.button !== 0) return;
+    if (fields.contains(document.activeElement)) document.activeElement.blur();
+    target.setPointerCapture(e.pointerId);
+    const point = position(e);
+    if (target === sidebar && e.pointerType === 'touch' && point.x < 330) {
+      touch = point;
+    } else {
+      pointer(point, 3);
+    }
+  };
+  target.onpointermove = target.onpointerleave = e => {
+    if (!e.isPrimary) return;
+    const point = position(e);
+    if (touch) {
+      const dx = point.x - touch.x, dy = point.y - touch.y;
+      if (!touch.scrolling && Math.hypot(dx, dy) < 6) return;
+      if (touch.scrolling || Math.abs(dy) > Math.abs(dx)) {
+        scrollPanel(-dy);
+        touch = {...point, scrolling:true};
+        return;
+      }
+      pointer(touch, 3);
+      touch = null;
+    }
+    pointer(point, e.buttons & 1, true);
+  };
+  target.onpointerup = target.onpointercancel = e => {
+    if (!e.isPrimary) return;
+    if (touch && !touch.scrolling && e.type === 'pointerup') pointer(touch, 3);
+    touch = null;
+    settling = 10;
+    pointer(position(e), 0);
+  };
+}

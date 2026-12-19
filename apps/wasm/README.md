@@ -3,7 +3,12 @@
 Choose an example or edit either equation directly. Try `y` and `-κ*x-b*y`
 to explore a damped oscillator with two adjustable parameters. Press Enter,
 Tab or click outside the field to apply an edit. Invalid input keeps the last
-valid portrait. Scroll the left panel or drag its scrollbar for more controls.
+valid portrait.
+
+In a tall window the plot appears above the controls. In a wide window
+the controls appear on the left. Rotate the device or resize the window to
+switch layouts. Tap the plot to set a starting point. Swipe vertically to
+scroll the controls, or drag a slider horizontally to change its value.
 You can edit each parameter range, both axes and the final integration time
 or use the adjacent arrows to step by one. See the [equation syntax](../../README.md#equation-syntax).
 
@@ -69,6 +74,8 @@ slider separately, and switches between systems with the same parameter
 values. It also edits custom equations, checks parameter discovery and
 reordering, tries invalid input, scrolls the panel and exercises the stepper
 buttons. Multiple starting points must survive a change of system.
+Mobile viewport checks cover touch coordinates, field alignment, rotating
+with an unfinished edit, and reaching the final time on a small screen.
 After the browser exits, native Julia recomputes the recorded trajectories
 using the same initial points, durations and parameters. The maximum absolute
 coordinate difference must be below 1e-8. The saddle case uses one time unit
@@ -122,8 +129,13 @@ the new example's parameter defaults and keeps the starting points, duration,
 grid and layer settings. The panel shows one slider per parameter, including
 three for Duffing and none for the saddle.
 
-The canvas uses Strata's CPU renderer at 1100 × 800 logical pixels. The
-browser runs the same `controls!` function as the native viewer. Strata
+Strata renders one 1100 × 800 frame on the CPU. The browser splits it
+at the gutter into a 740 × 800 plot and a 360-pixel-wide control panel.
+CSS arranges and scales the two canvases according to the viewport.
+A ResizeObserver sends the available panel height back to Strata, so the
+scrollbar and text fields track the visible area. Both canvases share the
+same viewer and cached orbits. The browser runs the same `controls!`
+function as the native viewer. Strata
 reserves the input rectangles. After layout, `editor.jl` sends their position,
 label and current value to the host, which places native HTML text fields
 over the scaled canvas. This gives the browser control of the caret, selection,
