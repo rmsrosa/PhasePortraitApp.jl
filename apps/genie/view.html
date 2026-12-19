@@ -24,13 +24,13 @@
       <div class="pairs">
         <label v-for="(label,i) in [scalar_names[sweep_index-1]+' min', scalar_names[sweep_index-1]+' max', 'x min', 'x max']">
           {{label}}<input type="number" step="any" :value="scalar_inputs[i]"
-              v-on:change="e => scalar_inputs = scalar_inputs.with(i, e.target.value)">
+              v-on:input="e => scalar_inputs = scalar_inputs.with(i, e.target.value)">
         </label>
       </div>
       <template v-for="(name,i) in scalar_names">
         <label v-if="i+1!==sweep_index">Fixed {{name}}
           <input type="number" step="any" :value="scalar_inputs[i+4]"
-                 v-on:change="e => scalar_inputs = scalar_inputs.with(i+4, e.target.value)">
+                 v-on:input="e => scalar_inputs = scalar_inputs.with(i+4, e.target.value)">
         </label>
       </template>
       <div role="alert">{{diagram_message}}</div>
