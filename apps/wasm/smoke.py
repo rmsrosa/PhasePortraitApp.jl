@@ -296,7 +296,16 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     cached = read()
     before = canvas.evaluate("c => c.measurements.length")
     rect = canvas.evaluate("c => ({...c.plotRect, x:c.plotRect.left, y:c.plotRect.top})")
-    check_gestures(page, canvas, rect, "() => document.querySelector('#portrait canvas').bounds")
+
+    def disable_equal():
+        resize(1100, 800)
+        scroll(-2000)
+        page.mouse.click(34, 505)  # Equal units
+        idle()
+        resize(390, 844)
+
+    check_gestures(page, canvas, rect, "() => document.querySelector('#portrait canvas').bounds",
+                   disable_equal)
     idle()
     assert read() == cached
     assert canvas.get_attribute("data-orbits") == "1"

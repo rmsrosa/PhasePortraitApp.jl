@@ -7,8 +7,8 @@ const editor = {
   panel(top, height, overlays, xmin, xmax, ymin, ymax, time) {
     panel = {top, height, overlays, bounds:[xmin, xmax, ymin, ymax], time, fields:[]};
   },
-  plot(x, y, width, height) {
-    panel.plot = {x, y, width, height};
+  plot(x, y, width, height, equal) {
+    panel.plot = {x, y, width, height, equal: Boolean(equal)};
   },
   field(slot, x, y, w, h, labelSize, valueSize) {
     const bytes = new Uint8Array(ex.memory.buffer, 0, labelSize + valueSize);

@@ -57,7 +57,9 @@
     </aside>
     <article>
       <div id="chart"><!--chart--></div>
-      <footer>Click to set a starting point · {{starts.length / 2}} selected · <b style="color:#bd315a">◆ Fixed point</b></footer>
+      <footer>Click to set a starting point · {{starts.length / 2}} selected · <b style="color:#bd315a">◆ Fixed point</b>
+        <div class="zoom-hint">{{equal ? 'Turn off Equal units for directional zoom' : 'Hold X or Y while pinching · Option/Alt + scroll to zoom by direction'}}</div>
+      </footer>
     </article>
   </section>
 </main>

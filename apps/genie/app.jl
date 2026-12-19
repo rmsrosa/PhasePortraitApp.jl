@@ -175,6 +175,10 @@ end
     end
 end
 
+# Navigation already coalesces input and waits for each acknowledgement.
+# Stipple's default 300 ms debounce would add that delay to every round trip.
+@debounce Explorer view_request 0
+
 # Plotly's point-click event snaps to traces. Map the plot background instead.
 @mounted Explorer raw"""
 const params = document.querySelector('#params')
@@ -229,7 +233,7 @@ const sendView = () => {
   pending = null
 }
 this.$watch('view_ack', () => { busy = false; sendView() })
-bindPlotGestures(chart, plotRect, view => {
+bindPlotGestures(chart, plotRect, () => this.equal, view => {
   pending = pending ? composeViews(pending, view) : view
   sendView()
 }, selectSeed)

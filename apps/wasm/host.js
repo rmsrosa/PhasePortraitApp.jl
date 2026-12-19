@@ -59,6 +59,11 @@ worker.onmessage = ({data}) => {
   if (sidebar.height !== data.panel.frameHeight) sidebar.height = data.panel.frameHeight;
   panelContext.putImageData(frame, 0, 0);
   context.putImageData(frame, -sidebar.width, 0);
+  if (plot?.equal !== data.panel.plot.equal) {
+    document.querySelector('#zoom-hint').textContent = data.panel.plot.equal
+      ? 'Turn off Equal units for directional zoom'
+      : 'Hold X or Y while pinching · Option/Alt + scroll to zoom by direction';
+  }
   plot = data.panel.plot;
   syncInputs(data.panel);
   if (!frames) canvas.dataset.startup = performance.now() - started;
@@ -197,7 +202,7 @@ function plotRect() {
           width:plot.width*scale, height:plot.height*scale};
 }
 
-bindPlotGestures(canvas, plotRect, view => {
+bindPlotGestures(canvas, plotRect, () => plot.equal, view => {
   if (fields.contains(document.activeElement)) document.activeElement.blur();
   const last = actions.at(-1);
   if (last?.view) last.view = composeViews(last.view, view);

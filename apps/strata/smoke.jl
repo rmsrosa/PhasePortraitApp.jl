@@ -84,10 +84,15 @@ function smoke()
                 navigate_input!(nav, viewer, box, input, f)
             end
             a, b, c, d = viewer.bounds
-            @assert b-a ≈ 6kx && d-c ≈ 8ky
+            if equal
+                @assert b-a ≈ 3 && d-c ≈ 4
+            else
+                @assert b-a ≈ 6kx && d-c ≈ 8ky
+            end
             @assert viewer.equal == equal
             area = viewport(widget_rect(ui, CANVAS), viewer)
             if equal
+                @assert area.w ≈ box.w && area.h ≈ box.h
                 @assert isapprox(area.w / (b-a), area.h / (d-c); rtol=1e-6)
             end
             @assert cursor_point(box, viewer.bounds, input) == (-1.5, 2.)
@@ -111,6 +116,11 @@ function smoke()
     # Shift can redirect the wheel delta to x even with contacts present.
     input.key_mod = Strata.MOD_CTRL | Strata.MOD_SHIFT
     input.wheel_y = 0
+    navigate_input!(nav, viewer, box, input, resting)
+    a, b, c, d = viewer.bounds
+    @assert (b-a)/(d-c) ≈ 0.75 && viewer.bounds != previous
+    viewer.equal = false
+    previous = viewer.bounds
     navigate_input!(nav, viewer, box, input, resting)
     @assert viewer.bounds[3:4] == previous[3:4] && viewer.bounds[1] != previous[1]
     previous = viewer.bounds

@@ -8,12 +8,12 @@ valid portrait.
 In a tall window the plot appears above the controls. In a wide window
 the controls appear on the left. Rotate the device or resize the window to
 switch layouts. Tap the plot to set a starting point. Pinch to zoom and
-move both fingers together to pan. Pinch horizontally to zoom x, vertically
-to zoom y, or diagonally to zoom both. With **Equal units** on, the plot resizes
-to keep the same pixels per unit on both axes. Trackpad scrolling pans, and
-Ctrl + scroll zooms around the pointer.
-See [Navigating the plot](../../README.md#navigating-the-plot) for trackpad
-shortcuts when the browser reports only a zoom factor.
+move both fingers together to pan. **Equal units** keeps the plot rectangle
+stable by zooming both axes together. Turn it off to pinch horizontally
+for x, vertically for y, or diagonally for both on a touchscreen. On a
+trackpad, hold X or Y while pinching, or hold Option/Alt while scrolling
+with two fingers to control both axes independently.
+See [Navigating the plot](../../README.md#navigating-the-plot).
 Swipe vertically to scroll the controls, or drag a slider horizontally
 to change its value.
 You can edit each parameter range, both axes and the final integration time
