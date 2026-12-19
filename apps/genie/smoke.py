@@ -145,6 +145,7 @@ with sync_playwright() as playwright:
         const g = document.querySelector('.js-plotly-plot')
         return [...g._fullLayout.xaxis.range, ...g._fullLayout.yaxis.range]
     }""")
+    assert not page.locator("#equal").is_checked()
     assert plot.evaluate("el => el.closest('.js-plotly-plot').data.at(-2).x") == seed
     assert not errors, errors
     browser.close()

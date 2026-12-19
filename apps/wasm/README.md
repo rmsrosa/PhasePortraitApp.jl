@@ -8,8 +8,11 @@ valid portrait.
 In a tall window the plot appears above the controls. In a wide window
 the controls appear on the left. Rotate the device or resize the window to
 switch layouts. Tap the plot to set a starting point. Pinch to zoom and
-move both fingers together to pan. Trackpad scrolling pans, and Ctrl +
-scroll also zooms around the pointer. The axis fields reflect the new view.
+move both fingers together to pan. Pinch horizontally to zoom x, vertically
+to zoom y, or diagonally to zoom both. Unequal zoom switches off **Equal
+units**. Trackpad scrolling pans, and Ctrl + scroll zooms around the pointer.
+See [Navigating the plot](../../README.md#navigating-the-plot) for trackpad
+shortcuts when the browser reports only a zoom factor.
 Swipe vertically to scroll the controls, or drag a slider horizontally
 to change its value.
 You can edit each parameter range, both axes and the final integration time
@@ -79,7 +82,7 @@ reordering, tries invalid input, scrolls the panel and exercises the stepper
 buttons. Multiple starting points must survive a change of system.
 Mobile viewport checks cover touch coordinates, field alignment, rotating
 with an unfinished edit, and reaching the final time on a small screen. The browser tests exercise
-trackpad wheel events and a two-contact pinch with translation. They check
+trackpad modifiers, parallel swipes and directional pinches with translation. They check
 all four axis limits and verify that navigation reuses the cached orbit.
 After the browser exits, native Julia recomputes the recorded trajectories
 using the same initial points, durations and parameters. The maximum absolute

@@ -33,9 +33,9 @@ function smoke()
     start = copy(viewer.seeds)
     orbit = only(viewer.cache.orbit.value)
     x, y = box.x + box.w/4, box.y + box.h/4
-    finger = Contacts(1, true, 1, x, y, 0)
-    pair = Contacts(1, true, 2, x, y, 50)
-    moved = Contacts(1, true, 2, x + box.w/8, y + box.h/8, 100)
+    finger = Contacts(1, true, 1, x, y, 0, 0)
+    pair = Contacts(1, true, 2, x, y, 50, 50)
+    moved = Contacts(1, true, 2, x + box.w/8, y + box.h/8, 100, 100)
     input.mouse_clicked = true
     for f in (finger, pair, moved, finger, nothing)
         navigate_input!(nav, viewer, box, input, f)
@@ -52,7 +52,7 @@ function smoke()
     @assert viewer.bounds == Portrait().bounds
     input.mouse_x, input.mouse_y = x, y
     for distance in (50, 100, 50)
-        f = Contacts(2, false, 2, 10, 20, distance)
+        f = Contacts(2, false, 2, 10, 20, distance, distance)
         navigate_input!(nav, viewer, box, input, f)
         @assert cursor_point(box, viewer.bounds, input) == (-1.5, 2.)
         if distance == 100
@@ -61,6 +61,41 @@ function smoke()
     end
     navigate_input!(nav, viewer, box, input, nothing)
     @assert viewer.bounds == Portrait().bounds
+    @assert viewer.equal
+    # Slightly uneven parallel motion still pans without zooming.
+    pan = Contacts(2, false, 2, x + box.w/8, y + box.h/8, 50.2, 0)
+    resting = Contacts(2, false, 2, x, y, 50, 0)
+    for f in (resting, pan, resting, nothing)
+        navigate_input!(nav, viewer, box, input, f)
+        @assert viewer.equal
+        if f === pan
+            @assert viewer.bounds == (-3.75, 2.25, -3., 5.)
+        end
+    end
+    @assert viewer.bounds == Portrait().bounds
+    # The scale on the weaker axis interpolates with the angle of motion.
+    for direct in (true, false)
+        for (vx, vy, kx, ky) in ((30, 0, 0.5, 1.0), (0, 30, 1.0, 0.5),
+                                  (30, 30, 0.5, 0.5), (30, -30/sqrt(3), 0.5, sqrt(0.5)))
+            viewer.equal = true
+            initial_pair = Contacts(2, direct, 2, x, y, vx, vy)
+            spread = Contacts(2, direct, 2, x, y, 2vx, 2vy)
+            for f in (initial_pair, spread)
+                navigate_input!(nav, viewer, box, input, f)
+            end
+            a, b, c, d = viewer.bounds
+            @assert b-a ≈ 6kx && d-c ≈ 8ky
+            @assert viewer.equal == (kx == ky)
+            @assert cursor_point(box, viewer.bounds, input) == (-1.5, 2.)
+            @assert parsebounds(map(text_buffer_string, viewer.inputs)) == viewer.bounds
+            for f in (initial_pair, nothing)
+                navigate_input!(nav, viewer, box, input, f)
+            end
+            @assert all(isapprox.(viewer.bounds, Portrait().bounds))
+        end
+    end
+    @assert viewer.seeds == start
+    viewer.equal = true
     input.wheel_x, input.wheel_y = 1, -1
     navigate_input!(nav, viewer, box, input, nothing)
     @assert viewer.bounds[1] > -3 && viewer.bounds[3] < -4
@@ -68,18 +103,30 @@ function smoke()
     input.wheel_y = 1
     navigate_input!(nav, viewer, box, input, nothing)
     @assert viewer.bounds[2]-viewer.bounds[1] < 6
+    previous = viewer.bounds
+    # Shift can redirect the wheel delta to x even with contacts present.
+    input.key_mod = Strata.MOD_CTRL | Strata.MOD_SHIFT
+    input.wheel_y = 0
+    navigate_input!(nav, viewer, box, input, resting)
+    @assert viewer.bounds[3:4] == previous[3:4] && viewer.bounds[1] != previous[1]
+    previous = viewer.bounds
+    input.key_mod = Strata.MOD_CTRL | Strata.MOD_ALT
+    input.wheel_x, input.wheel_y = 0, 1
+    navigate_input!(nav, viewer, box, input, nothing)
+    @assert viewer.bounds[1:2] == previous[1:2] && viewer.bounds[3] != previous[3]
     input.mouse_x = box.x - 1
     previous = viewer.bounds
     navigate_input!(nav, viewer, box, input, nothing)
-    navigate!(viewer, Inf, 0., 0.)
-    navigate!(viewer, 0., 0., 0.)
-    navigate!(viewer, 1., floatmax(Float64), 0.)
+    navigate!(viewer, 1., Inf, 0., 0.)
+    navigate!(viewer, 0., 1., 0., 0.)
+    navigate!(viewer, 1., 1., floatmax(Float64), 0.)
     @assert viewer.bounds == previous
     input.wheel_x = input.wheel_y = input.key_mod = 0
     navigate_input!(nav, viewer, box, input, finger)
     navigate_input!(nav, viewer, box, input, nothing)
     @assert input.mouse_clicked && input.mouse_x == x && input.mouse_y == y
     input.mouse_clicked = false
+    viewer.equal = true
     viewer.bounds = Portrait().bounds
     viewer.inputs = TextBuffer.(string.(collect(viewer.bounds)))
     input.mouse_x = box.x - 1

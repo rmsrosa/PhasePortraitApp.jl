@@ -100,17 +100,30 @@ by first appearance across the two fields.
 
 ## Navigating the plot
 
-Pinch with two fingers to zoom in or out. Move them together to pan.
-You can combine both gestures. The point under the midpoint follows your
-fingers on a touchscreen. Trackpad zoom follows the pointer. The four axis
-limits update together, and the selected orbits stay in place in model
-coordinates. A single tap or click still sets a starting point.
+Move two fingers together to pan. Spread them to zoom in or pinch them
+to zoom out. With individual touch positions available, the direction of
+the movement controls which intervals change.
 
-On a trackpad, keep the pointer over the axes. Two-finger scrolling pans
-the plot. If your browser or desktop driver does not report pinches, use
-**Ctrl + scroll** to zoom. Native Strata reads contacts through SDL2, so
-pinch support depends on the device and driver. The number fields remain
-available for exact limits. Scrolling over the controls moves the form.
+- Horizontal movement zooms **x** only. Vertical movement zooms **y** only.
+- At 45° both axes zoom equally. At other angles the axis closer to the
+  direction of motion gets the full zoom. The other axis gets a fraction
+  of the logarithmic zoom based on the angle.
+
+Unequal zoom factors turn off **Equal units** so both intervals can change
+independently. Turn it back on at any time. You can pan and zoom together.
+The four axis fields update together, and the selected orbits stay in
+place in model coordinates. A single tap or click still sets a starting point.
+
+On a trackpad, keep the pointer over the plot. Two-finger scrolling pans.
+Some browsers report only the amount of zoom, so a trackpad pinch zooms
+both axes. Hold **Shift** for x or **Alt** (**Option** on a Mac) for y
+when the browser passes these keys through. **Ctrl + scroll** also zooms
+around the pointer and accepts the same modifiers in all three apps.
+
+Native Strata requests individual trackpad contacts from SDL2 at startup
+on macOS. Quit and relaunch the app after updating. If the driver does
+not send contacts, use **Ctrl + scroll**. Scrolling over the controls
+moves the form.
 
 ## Using the portrait
 

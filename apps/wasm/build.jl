@@ -76,7 +76,7 @@ write(joinpath(OUT, "atlas.bin"), encode_glass_atlas(atlas))
 const E = WasmTarget.Entry
 entries = [E(reserve, (Int32,)), E(start, (Int32,)),
            E(frame, (Browser, Float32, Float32, Int32, Float32, Float32)), E(edit, (Browser, Int32, Int32)),
-           E(navigate, (Browser, Float64, Float64, Float64)),
+           E(navigate, (Browser, Float64, Float64, Float64, Float64)),
            E(samples, (Browser,)), E(example_index, (Browser,)), E(parameters, (Browser,))]
 println("Compiling")
 flush(stdout)

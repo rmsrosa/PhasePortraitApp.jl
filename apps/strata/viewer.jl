@@ -31,10 +31,11 @@ Base.@kwdef mutable struct Viewer
     failed::Bool = false
 end
 
-function navigate!(v, scale, dx, dy)
-    limits = viewbounds(v.bounds, scale, dx, dy)
+function navigate!(v, kx, ky, dx, dy)
+    limits = viewbounds(v.bounds, kx, ky, dx, dy)
     isnothing(limits) && return
     v.bounds = limits
+    kx == ky || (v.equal = false)
     for i in eachindex(limits)
         v.inputs[i] = TextBuffer(string(limits[i]))
     end

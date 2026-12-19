@@ -13,7 +13,8 @@ struct Contacts
     count::Int
     x::Float64
     y::Float64
-    distance::Float64
+    vx::Float64
+    vy::Float64
 end
 
 function contacts(width, height)
@@ -31,16 +32,34 @@ function contacts(width, height)
         q = Strata.@_sdl_ccall(:SDL_GetTouchFinger, Ptr{SDLFinger}, (Int64, Cint), id, min(1, n-1))
         (p == C_NULL || q == C_NULL) && continue
         a, b = unsafe_load(p), unsafe_load(q)
+        if a.id > b.id
+            a, b = b, a
+        end
         x = (a.x+b.x)*width/2
         y = (a.y+b.y)*height/2
-        distance = direct ? hypot((a.x-b.x)*width, (a.y-b.y)*height) : hypot(a.x-b.x, a.y-b.y)
-        return Contacts(id, direct, n, x, y, distance)
+        vx = (b.x-a.x) * (direct ? width : 1)
+        vy = (b.y-a.y) * (direct ? height : 1)
+        return Contacts(id, direct, n, x, y, vx, vy)
     end
     return nothing
 end
 
+# Match pinchScales in gestures.js. Measure the change in separation since
+# the gesture began, cancelling any motion common to both fingers.
+function pinch_scales(start, current)
+    dx, dy = abs(current.vx-start.vx), abs(current.vy-start.vy)
+    k = hypot(start.vx, start.vy) / hypot(current.vx, current.vy)
+    # Ignore small fluctuations in finger spacing during two-finger pans.
+    abs(log(k)) < 0.01 && return (1.0, 1.0)
+    ax, ay = atan(dx, dy), atan(dy, dx)
+    return (k^(ax/max(ax, ay)), k^(ay/max(ax, ay)))
+end
+
 Base.@kwdef mutable struct Navigation
     previous::Union{Nothing,Contacts} = nothing
+    start::Union{Nothing,Contacts} = nothing
+    rect::Union{Nothing,Rect} = nothing
+    scales::Point = (1.0, 1.0)
     tap::Union{Nothing,Point} = nothing
     active::Bool = false
 end
@@ -49,9 +68,11 @@ in_plot(box, x, y) = box.x <= x <= box.x+box.w && box.y <= y <= box.y+box.h
 
 function navigate_input!(nav, v, box, input, fingers)
     old = nav.previous
-    nav.previous = fingers
     x, y = Float64(input.mouse_x), Float64(input.mouse_y)
-    if isnothing(fingers)
+    ctrl = !iszero(input.key_mod & Strata.MOD_CTRL)
+    if isnothing(fingers) || (!fingers.direct && ctrl)
+        nav.previous = nothing
+        nav.start = nothing
         if !isnothing(nav.tap)
             input.mouse_x, input.mouse_y = nav.tap
             input.mouse_clicked = true
@@ -61,14 +82,19 @@ function navigate_input!(nav, v, box, input, fingers)
         in_plot(box, x, y) || return
         wx, wy = input.wheel_x, input.wheel_y
         iszero(wx) && iszero(wy) && return
-        if !iszero(input.key_mod & Strata.MOD_CTRL)
-            k = exp(-0.12 * wy)
-            navigate!(v, k, (1-k)*(x-box.x)/box.w, (1-k)*(1-(y-box.y)/box.h))
+        if ctrl
+            k = exp(-0.12 * (iszero(wy) ? wx : wy))
+            shift = !iszero(input.key_mod & Strata.MOD_SHIFT)
+            alt = !iszero(input.key_mod & Strata.MOD_ALT)
+            kx = alt && !shift ? 1.0 : k
+            ky = shift && !alt ? 1.0 : k
+            navigate!(v, kx, ky, (1-kx)*(x-box.x)/box.w, (1-ky)*(1-(y-box.y)/box.h))
         else
-            navigate!(v, 1.0, 36.0*wx/box.w, 36.0*wy/box.h)
+            navigate!(v, 1.0, 1.0, 36.0*wx/box.w, 36.0*wy/box.h)
         end
         return
     end
+    nav.previous = fingers
     f = fingers
     # Direct touches anchor at the midpoint. A trackpad anchors at the
     # pointer, and uses relative finger movement for translation.
@@ -84,12 +110,22 @@ function navigate_input!(nav, v, box, input, fingers)
     if f.count != 1 || (!isnothing(nav.tap) && hypot(x-nav.tap[1], y-nav.tap[2]) > 8)
         nav.tap = nothing
     end
-    if !isnothing(old) && old.device == f.device && old.count == f.count == 2 &&
-       old.distance > 0 && f.distance > 0
-        k = old.distance / f.distance
-        dx = (old.x-f.x + (1-k)*(x-box.x))/box.w
-        dy = (f.y-old.y + (1-k)*(box.y+box.h-y))/box.h
-        (k == 1 && dx == dy == 0) || navigate!(v, k, dx, dy)
+    if f.count != 2 || f.vx == f.vy == 0
+        nav.start = nothing
+    elseif isnothing(nav.start) || isnothing(old) || old.device != f.device
+        nav.start = f
+        nav.rect = box
+        nav.scales = (1.0, 1.0)
+    else
+        # Use one reference rectangle throughout the pinch. Switching out
+        # of equal units can otherwise move the anchor on the next frame.
+        r = nav.rect
+        sx, sy = pinch_scales(nav.start, f)
+        kx, ky = sx/nav.scales[1], sy/nav.scales[2]
+        nav.scales = (sx, sy)
+        dx = (old.x-f.x + (1-kx)*(x-r.x))/r.w
+        dy = (f.y-old.y + (1-ky)*(r.y+r.h-y))/r.h
+        (kx == ky == 1 && dx == dy == 0) || navigate!(v, kx, ky, dx, dy)
     end
 end
 
@@ -99,7 +135,7 @@ function desktop_renderer(nav)
         if rect.w > 100 && rect.h > 80 && ui.overlays.count == 0 && ui.input.window_focused
             navigate_input!(nav, v, viewport(rect, v), ui.input, contacts(width, height))
         else
-            nav.previous = nav.tap = nothing
+            nav.previous = nav.start = nav.tap = nothing
             nav.active = false
         end
         render!(list, v, ui, width, height, metrics)
