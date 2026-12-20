@@ -1,7 +1,8 @@
 body { margin:0; background:#f2f6f9; color:#192e46; font:16px system-ui,sans-serif }
 #studio { max-width:1240px; margin:auto; padding:4vh 4vw }
 #studio h1 { font-size:32px; letter-spacing:-1px; margin:6px 0 20px }
-#studio small { font-weight:700; color:#3f48be; letter-spacing:2px }
+#studio header { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px }
+#studio header small { color:#47627a; font-size:14px; font-weight:600 }
 #studio section { display:grid; grid-template-columns:295px 1fr; gap:18px }
 #studio aside,#studio article { background:white; border:1px solid #dce5eb; border-radius:16px; padding:22px }
 #studio article { min-width:0; display:flex; flex-direction:column }

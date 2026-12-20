@@ -1,6 +1,8 @@
 include("app.jl")
 
 function smoke()
+    version = "v$(pkgversion(PhasePortraitApp))"
+    @assert occursin(version, PORTRAIT_TITLE) && occursin(version, DIAGRAM_TITLE)
     viewer = Viewer()
     input = InputState()
     font = default_system_font_path()

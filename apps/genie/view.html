@@ -1,8 +1,11 @@
 <main id="studio">
-  <nav aria-label="Analysis">
-    <button :aria-pressed="!diagram_mode" v-on:click="diagram_mode = false">Phase portrait</button>
-    <button :aria-pressed="diagram_mode" v-on:click="diagram_mode = true">Bifurcation diagram</button>
-  </nav>
+  <header>
+    <nav aria-label="Analysis">
+      <button :aria-pressed="!diagram_mode" v-on:click="diagram_mode = false">Phase portrait</button>
+      <button :aria-pressed="diagram_mode" v-on:click="diagram_mode = true">Bifurcation diagram</button>
+    </nav>
+    <small><!--version--></small>
+  </header>
   <h1>{{diagram_mode ? scalar_title : title_text}}</h1>
   <section>
     <aside v-if="diagram_mode" id="diagram">

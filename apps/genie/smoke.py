@@ -23,6 +23,9 @@ with sync_playwright() as playwright:
             f"return g?.data?.length && ({condition}) }}"
         )
 
+    version = page.locator("#studio header small")
+    assert version.is_visible() and version.inner_text().startswith("v")
+    assert version.inner_text() in page.title()
     check("g.data.length === 7 && g.layout.yaxis.scaleanchor === 'x'")
     check("g.data[1].line.dash === 'dash' && g.data[2].line.dash === 'dash'")
     check("g.data[0].line.dash === 'solid' && g.data[3].line.dash === 'solid'")

@@ -3,6 +3,7 @@ using PhasePortraitApp
 include("../orbits.jl")
 include("../navigation.jl")
 
+const APP_VERSION = "v$(pkgversion(PhasePortraitApp))"
 const ORBIT_COLORS = ("#3f48be", "#50751b", "#883db6", "#0875a8", "#87532f")
 
 function trace(paths, color, width; dash="solid")
@@ -397,11 +398,12 @@ function ui()
                                         ("ymin", "y minimum"), ("ymax", "y maximum")))
         html = replace(html, "<!--$key-->" => number_box(key, label, i - 1))
     end
-    return replace(html, "<!--time-->" => number_box("time_input", "Final time"))
+    return replace(html, "<!--time-->" => number_box("time_input", "Final time"),
+                   "<!--version-->" => APP_VERSION)
 end
 
 const page_layout = DEFAULT_LAYOUT(;
-    title="Phase portrait explorer", include_themes=false, footer="",
+    title="PhasePortraitApp.jl $APP_VERSION", include_themes=false, footer="",
     meta=Dict("viewport"=>"width=device-width, initial-scale=1"),
     head_content=["<script>" * read(joinpath(@__DIR__, "../gestures.js"), String) * "</script>",
                   "<link rel='icon' href='data:,'><style>" *
