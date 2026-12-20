@@ -3,6 +3,9 @@ using PhasePortraitApp
 include("../orbits.jl")
 include("../navigation.jl")
 
+const APP_VERSION = "v$(pkgversion(PhasePortraitApp))"
+const PORTRAIT_TITLE = "Phase portrait  $APP_VERSION    /    Click to set the initial point"
+const DIAGRAM_TITLE = "Bifurcation diagram  $APP_VERSION    /    Click to start an orbit"
 const CANVAS = widget_id("portrait")
 const COLORS = (rgba(101,134,154), rgba(54,211,177), rgba(252,167,85))
 const ORBIT_COLORS = (rgba(159,164,255), rgba(189,222,96), rgba(215,147,255),
@@ -422,7 +425,7 @@ function render!(list, v, ui, width, height, metrics; panel! = controls!)
     begin_frame!(ui, Rect(0f0,0f0,width,height), 0.016f0)
     begin_hstack!(ui; padding=Edges(12f0), weight=1f0)
     panel!(ui, v)
-    title = v.screen == 1 ? "Phase portrait    /    Click to set the initial point" : "Bifurcation diagram    /    Click to start an orbit"
+    title = v.screen == 1 ? PORTRAIT_TITLE : DIAGRAM_TITLE
     begin_panel!(ui, title; weight=1f0)
     ui_canvas!(ui, CANVAS; width=200f0, height=200f0, weight=1f0)
     end_container!(ui)
