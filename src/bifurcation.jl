@@ -33,7 +33,7 @@ end
 const BranchSlot = Slot{DiagramKey,Branches}
 const SliceSlot = Slot{Tuple{DiagramKey,Float64},Diagram}
 const FieldSlot = Slot{Tuple{DiagramKey,Int},Vector{Path}}
-const OrbitSlot = Slot{Tuple{DiagramKey,Path},Vector{ScalarOrbit}}
+const OrbitSlot = Slot{Tuple{DiagramKey,Path,Symbol},Vector{ScalarOrbit}}
 
 """A scalar equation, one swept parameter and a bounded, per-equation cache."""
 mutable struct Bifurcation
@@ -251,7 +251,7 @@ function diagram_field!(b, density)
     return arrows
 end
 
-# At constant p a forward orbit is monotone up to the first zero of f.
+# At constant p each half-orbit is monotone up to the first zero of f.
 # Scan the clicked slice itself, including zeros without a sign change.
 function flow_limit(b, values, p, x, f, edge)
     previous = below = abs(f)
@@ -294,20 +294,21 @@ function travel_time(b, values, p, x, stop)
     return t
 end
 
-function scalar_orbit(b, values, seed)
+function scalar_half(b, values, seed, backward)
     p, x = seed
     a, c, lo, hi = diagram_bounds(b)
     a <= p <= c || return ScalarOrbit(Point[], NaN)
     f = scalar(b, values, p, x)
     isfinite(f) || return ScalarOrbit([seed], NaN)
     iszero(f) && return ScalarOrbit([seed], 0.)
-    edge = f > 0 ? hi : lo
+    speed = backward ? -f : f
+    edge = speed > 0 ? hi : lo
     distance = edge-x
-    isfinite(distance) && sign(distance) == sign(f) || return ScalarOrbit([seed], 0.)
+    isfinite(distance) && sign(distance) == sign(speed) || return ScalarOrbit([seed], 0.)
     limit, barrier = flow_limit(b, values, p, x, f, edge)
     gap = barrier ? min(0.015*(hi-lo), abs(limit-x)/4) : 0.
-    stop = limit - copysign(gap, f)
-    t = travel_time(b, values, p, x, stop)
+    stop = limit - copysign(gap, speed)
+    t = backward ? travel_time(b, values, p, stop, x) : travel_time(b, values, p, x, stop)
     isnan(t) && return ScalarOrbit([seed], NaN)
     # Uniform spatial samples let the portrait renderer space its arrows
     # independently of the speed. Only sample the visible part after a pan.
@@ -318,27 +319,43 @@ function scalar_orbit(b, values, seed)
             push!(path, (p, y))
         end
     end
+    backward && reverse!(path)
     return ScalarOrbit(path, t)
 end
 
-"""Forward orbits at fixed swept parameters, in selection order."""
-function diagram_orbits!(b, seeds::Path)
+function scalar_orbit(b, values, seed, direction)
+    direction == :forward && return scalar_half(b, values, seed, false)
+    past = scalar_half(b, values, seed, true)
+    direction == :backward && return past
+    future = scalar_half(b, values, seed, false)
+    path = past.path
+    if !isempty(path) && !isempty(future.path) && last(path) == first(future.path)
+        pop!(path)
+    end
+    append!(path, future.path)
+    return ScalarOrbit(path, past.duration + future.duration)
+end
+
+"""Orbits at fixed swept parameters, ordered by increasing physical time."""
+function diagram_orbits!(b, seeds::Path, direction=:forward)
+    direction in DIRECTIONS || throw(ArgumentError("Invalid integration direction"))
     all(validseed, seeds) || throw(ArgumentError(SEED_MESSAGE))
     key = diagram_key(b)
     old = b.orbits.key
-    if !isnothing(old) && old[1] == key && old[2] == seeds
+    same = !isnothing(old) && old[1] == key && old[3] == direction
+    if same && old[2] == seeds
         return b.orbits.value
     end
     values = [p.value for p in b.settings]
     orbits = ScalarOrbit[]
     for (i, seed) in enumerate(seeds)
-        if !isnothing(old) && old[1] == key && i <= length(old[2]) && old[2][i] == seed
+        if same && i <= length(old[2]) && old[2][i] == seed
             push!(orbits, b.orbits.value[i])
         else
-            push!(orbits, scalar_orbit(b, values, seed))
+            push!(orbits, scalar_orbit(b, values, seed, direction))
         end
     end
-    b.orbits.key = (key, copy(seeds))
+    b.orbits.key = (key, copy(seeds), direction)
     b.orbits.value = orbits
     return orbits
 end

@@ -204,6 +204,19 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     select_example(5, [])
     record(duration=1)
     assert read()[:2] == seed
+    # Linear saddle. The past is stored in physical time with the seed last.
+    scroll(1800)
+    direction_y = field("Final time").bounding_box()["y"] - 174
+    page.mouse.click(170, direction_y)
+    idle()
+    past = read()
+    assert past[-2:] == seed
+    assert abs(past[0]-seed[0]/math.e) < 1e-6 and abs(past[1]-seed[1]*math.e) < 1e-6
+    page.mouse.click(280, direction_y)
+    idle()
+    assert canvas.get_attribute("data-orbits") == "2" and read()[:2] == seed
+    page.mouse.click(65, direction_y)
+    idle()
     select_example(1, [1])
     record(duration=1)
 
@@ -349,6 +362,17 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     assert len(up) > 2 and all(abs(p-1) < 0.01 for p in up[::2])
     assert up[1] < up[-1] and abs(up[-1]-0.94) < 0.01
     assert branch_at(up[0], 0.5, [159,164,255])
+    scroll(1800)
+    page.mouse.click(170, 672)
+    idle()
+    assert abs(read()[1]-0.06) < 0.01 and read()[-2:] == up[:2]
+    page.mouse.click(280, 672)
+    idle()
+    assert abs(read()[1]-0.06) < 0.01 and read()[-2:] == up[-2:]
+    page.mouse.click(65, 672)
+    idle()
+    scroll(-2000)
+    assert read() == up
     page.touchscreen.tap(rect["left"] + rect["width"]*0.25, rect["top"] + rect["height"]*0.125)
     idle()
     down = read()
@@ -430,6 +454,26 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     page.mouse.click(34, 500)  # Parameter slice at zero
     idle()
     assert branch_at(0, 1.03, [22, 22, 22])
+    # Manifold layers remain independent of the orbit controls.
+    page.mouse.click(90, 40)
+    field("x derivative").wait_for()
+    idle()
+    page.mouse.click(65, 77)  # Classic
+    idle()
+    select_example(5, [])
+    scroll(1800)
+    time_y = field("Final time").bounding_box()["y"]
+    before = read()
+    page.mouse.click(34, time_y - 81)
+    idle()
+    assert branch_at(0, 1, [104, 196, 255]) and branch_at(0, -1, [104, 196, 255])
+    page.mouse.click(34, time_y - 48)
+    idle()
+    assert any(branch_at(x, 0, [255, 151, 100]) for x in (0.8, 0.85, 0.9, 0.95))
+    assert read() == before
+    page.mouse.click(34, time_y - 81)
+    idle()
+    assert not branch_at(0, 1, [104, 196, 255])
     assert not errors, errors
     browser.close()
 

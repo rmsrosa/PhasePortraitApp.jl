@@ -5,6 +5,9 @@ above the controls. Both views run in the browser worker and keep separate
 equations, axis limits and starting points. In **Bifurcation diagram**,
 tap to add a vertical orbit at the selected parameter. The arrows follow
 the forward flow and the orbit stops just before a detected equilibrium.
+Both views support [forward, backward and two-sided orbits](../../README.md#integration-direction).
+In a phase portrait you can also toggle the [stable and unstable saddle
+manifolds](../../README.md#saddle-manifolds) independently.
 
 In **Phase portrait**, choose an example or edit either equation directly. Try `y` and `-κ*x-b*y`
 to explore a damped oscillator with two adjustable parameters. Press Enter,
@@ -205,18 +208,14 @@ julia +1.12.7 -O0 --project=. probes.jl --adapted slot curves original
 ## Numerical contract and next steps
 
 The build stays outside `src/`. WasmTarget overlays specialize the parameter
-vector copy, the contour entry point, the clock and solver boundary. The
-prototype explicitly constructs a two-component in-place ODEProblem with the
-shared `oscillator!`. Each solve budget carries the selected `PlanarSystem`
-with its current parameters. Copies of the budget share this read-only
-system and have independent counters. The adapter emits `(u[1], u[2])`
-instead of inferring the length of `Tuple(u)` from a vector. It keeps
-adaptive Tsit5, the same initial-scale
-absolute tolerance, relative tolerance 1e-7, save grid, 30,000-iteration cap
-and time budget. No fixed-step fallback is used.
+vector copy, the contour entry point, the clock and solve budget copying.
+The shared Julia engine constructs a two-component in-place ODEProblem
+and returns explicit coordinate pairs. Each solve budget holds a read-only
+system and independent counters. Native Julia and WebAssembly use the same
+adaptive Tsit5 settings, with a relative tolerance of 1e-7, scale-dependent
+absolute tolerance, 30,000-iteration cap and elapsed time budget. The
+manifold tracer checks the viewport after each accepted step.
 
-The solver settings are still duplicated in the adapter. Any future change
-to the native integration settings should be checked against this build.
 Broader browser testing and a CPU versus WebGL2 comparison remain open.
 
 ## Original prototype measurements

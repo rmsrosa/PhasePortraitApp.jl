@@ -237,3 +237,5 @@ include("parser.jl")
 include("bifurcation.jl")
 
 include("stability.jl")
+
+include("manifolds.jl")

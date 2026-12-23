@@ -22,23 +22,3 @@ end
 WasmTarget.@wasm_overlay function Base.deepcopy(b::P.SolveBudget)
     return P.SolveBudget(b.system, b.calls, b.start)
 end
-
-# Mirror the native sampling and solver settings, with
-# explicit in-place dispatch and statically sized points at the output.
-WasmTarget.@wasm_overlay function P.integrate(p, seed)
-    budget = P.SolveBudget(p.system, 0, 0)
-    problem = ODEProblem{true}(P.oscillator!, [seed[1], seed[2]], (0., p.final_time), budget)
-    magnitude = maximum(abs, seed)
-    atol = iszero(magnitude) ? 1e-9 : clamp(1e-9 * magnitude, floatmin(Float64), 1e-9)
-    intervals = ceil(Int, clamp(p.final_time / 0.02, 1, 6000))
-    times = range(0., p.final_time; length=intervals + 1)
-    sol = try
-        solve(problem, Tsit5(); alias=P.SciMLBase.ODEAliasSpecifier(alias_p=true),
-              saveat=times, abstol=atol, reltol=1e-7, maxiters=30_000)
-    catch err
-        err isa Union{P.IntegrationFailure,DomainError,OverflowError,InexactError} || rethrow()
-        return Path[]
-    end
-    P.SciMLBase.successful_retcode(sol) && all(u -> all(isfinite, u), sol.u) || return Path[]
-    return Path[Point[(u[1],u[2]) for u in sol.u]]
-end

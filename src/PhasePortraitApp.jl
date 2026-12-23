@@ -1,12 +1,13 @@
 module PhasePortraitApp
 
-using OrdinaryDiffEqTsit5: ODEProblem, Tsit5, solve, SciMLBase
+using OrdinaryDiffEqTsit5: ODEProblem, Tsit5, SciMLBase
 import Contour
 
-export Portrait, Cache, layers!, velocity, Point, Path
+export DIRECTIONS, Portrait, Cache, layers!, velocity, Point, Path
 export fixedpoints, parse_limits, DENSITIES
 export validbounds, validseed, parsebounds, parse_final_time, trajectory_failed
 
+const DIRECTIONS = (:forward, :backward, :both)
 const DENSITIES = 5:41
 const Point = NTuple{2,Float64}
 const Path = Vector{Point}
@@ -19,6 +20,7 @@ Base.@kwdef struct Portrait
     system::PlanarSystem = with_parameters(DEFAULT_SYSTEM, (λ,))
     bounds::Bounds = (-3., 3., -4., 4.)
     final_time::Float64 = 24.0
+    direction::Symbol = :forward
     seed::Point = (2., 0.)
     trajectory::Bool = true
     density::Int = 19
@@ -100,29 +102,41 @@ end
 include("equilibria.jl")
 include("stability.jl")
 
-function integrate(p, seed)
-    budget = SolveBudget(p.system, 0, 0)
-    problem = ODEProblem(oscillator!, collect(seed), (0., p.final_time), budget)
-    # Scale absolute tolerance down for very small orbits.
+# Construct a concrete two-component problem for both native and WASM builds.
+function flow_integrator(system, seed, duration, intervals)
+    budget = SolveBudget(system, 0, 0)
+    problem = ODEProblem{true}(oscillator!, [seed[1], seed[2]], (0., duration), budget)
     magnitude = maximum(abs, seed)
     atol = iszero(magnitude) ? 1e-9 : clamp(1e-9 * magnitude, floatmin(Float64), 1e-9)
-    # Bound plot memory independently of the requested integration duration.
+    times = range(0., duration; length=intervals + 1)
+    return SciMLBase.init(problem, Tsit5(); alias=SciMLBase.ODEAliasSpecifier(alias_p=true),
+                          saveat=times, abstol=atol, reltol=1e-7, maxiters=30_000)
+end
+
+integration_error(err) = err isa Union{IntegrationFailure,DomainError,OverflowError,InexactError}
+
+function integrate(p, seed, backward=false)
+    duration = backward ? -p.final_time : p.final_time
     intervals = ceil(Int, clamp(p.final_time / 0.02, 1, 6000))
-    times = range(0., p.final_time; length=intervals + 1)
     sol = try
-        solve(problem, Tsit5(); saveat=times, abstol=atol, reltol=1e-7,
-              maxiters=30_000)
+        integrator = flow_integrator(p.system, seed, duration, intervals)
+        SciMLBase.solve!(integrator)
+        integrator.sol
     catch err
-        err isa Union{IntegrationFailure,DomainError,OverflowError,InexactError} || rethrow()
-        err isa IntegrationFailure || @warn "Trajectory integration failed" exception=err
+        integration_error(err) || rethrow()
         return Path[]
     end
     SciMLBase.successful_retcode(sol) && all(u -> all(isfinite, u), sol.u) || return Path[]
-    return Path[Point[Tuple(u) for u in sol.u]]
+    path = Point[(u[1],u[2]) for u in sol.u]
+    # Render every segment in increasing physical time, including its arrows.
+    backward && reverse!(path)
+    return Path[path]
 end
 
-# A failed solve is cached like any other result until the seed, equations, parameters or final time changes.
-trajectory_failed(p, layers, count=1) = p.trajectory && length(layers.orbit) < count
+# A successful two-sided orbit contributes one path per direction. A failed
+# half never discards the successful half or changes the other seeds' colors.
+trajectory_failed(p, layers, count=1) =
+    p.trajectory && length(layers.orbit) < count * (p.direction == :both ? 2 : 1)
 
 function arrows(p)
     a, b, c, d = p.bounds
@@ -165,19 +179,27 @@ end
 const ModelKey = Tuple{NTuple{2,String},Vector{Float64}}
 modelkey(p) = (p.system.rhs, copy(p.system.values))
 
+struct Manifolds
+    stable::Vector{Path}
+    unstable::Vector{Path}
+    incomplete::Bool
+end
+
 struct Cache
-    orbit::Slot{Tuple{ModelKey,Float64,Path},Vector{Path}}
+    orbit::Slot{Tuple{ModelKey,Float64,Path,Symbol},Vector{Path}}
     solutions::Dict{Point,Vector{Path}}
     field::Slot{Tuple{ModelKey,Bounds,Int},Vector{Path}}
     curves::Slot{Tuple{ModelKey,Bounds},NTuple{2,Vector{Path}}}
     roots::Slot{Tuple{ModelKey,Bounds},Path}
     analysis::Slot{Tuple{ModelKey,Bounds},Vector{Linearization}}
-    Cache() = new(Slot{Tuple{ModelKey,Float64,Path},Vector{Path}}(nothing, Path[]),
+    manifolds::Slot{Tuple{ModelKey,Bounds},Manifolds}
+    Cache() = new(Slot{Tuple{ModelKey,Float64,Path,Symbol},Vector{Path}}(nothing, Path[]),
                   Dict{Point,Vector{Path}}(),
                   Slot{Tuple{ModelKey,Bounds,Int},Vector{Path}}(nothing, Path[]),
                   Slot{Tuple{ModelKey,Bounds},NTuple{2,Vector{Path}}}(nothing, (Path[],Path[])),
                   Slot{Tuple{ModelKey,Bounds},Path}(nothing, Point[]),
-                  Slot{Tuple{ModelKey,Bounds},Vector{Linearization}}(nothing, Linearization[]))
+                  Slot{Tuple{ModelKey,Bounds},Vector{Linearization}}(nothing, Linearization[]),
+                  Slot{Tuple{ModelKey,Bounds},Manifolds}(nothing, Manifolds(Path[],Path[],false)))
 end
 
 function cached!(slot, key, compute, p)
@@ -189,12 +211,13 @@ function cached!(slot, key, compute, p)
 end
 
 include("bifurcation.jl")
+include("manifolds.jl")
 
-# Retain only the active initial points. Adding one point costs one solve.
+# Retain only the active initial points. Adding a point only solves the new orbit.
 function orbits!(cache, p, seeds)
     slot = cache.orbit
     old = slot.key
-    if isnothing(old) || old[1] != modelkey(p) || old[2] != p.final_time
+    if isnothing(old) || old[1] != modelkey(p) || old[2] != p.final_time || old[4] != p.direction
         empty!(cache.solutions)
     elseif old[3] == seeds
         return slot.value
@@ -205,11 +228,14 @@ function orbits!(cache, p, seeds)
     paths = Path[]
     for seed in seeds
         solution = get!(cache.solutions, seed) do
-            integrate(p, seed)
+            parts = Path[]
+            p.direction != :forward && append!(parts, integrate(p, seed, true))
+            p.direction != :backward && append!(parts, integrate(p, seed, false))
+            parts
         end
         append!(paths, solution)
     end
-    slot.key = (modelkey(p), p.final_time, copy(seeds))
+    slot.key = (modelkey(p), p.final_time, copy(seeds), p.direction)
     slot.value = paths
     return paths
 end
@@ -217,6 +243,7 @@ end
 """Return read-only paths in data coordinates. Use one cache per viewer."""
 function layers!(cache, p, seeds::Path=Point[p.seed])
     validbounds(p.bounds) || throw(ArgumentError(BOUNDS_MESSAGE))
+    p.direction in DIRECTIONS || throw(ArgumentError("Invalid integration direction"))
     valid_final_time(p.final_time) || throw(ArgumentError(TIME_MESSAGE))
     p.density in DENSITIES || throw(ArgumentError("Invalid grid density"))
     validseed(p.seed) && all(validseed, seeds) || throw(ArgumentError(SEED_MESSAGE))

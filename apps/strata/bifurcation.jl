@@ -17,6 +17,7 @@ Base.@kwdef mutable struct DiagramEditor
     show_slice::Bool = false
     fraction::Float32 = 0.5f0
     mode::Int32 = 2
+    direction::Int32 = 1
     seeds::Path = Point[]
     field::Bool = true
     trajectory::Bool = true
@@ -119,7 +120,7 @@ function diagram_controls!(ui, ed, input!::F, style) where {F}
     ed.trajectory = ui_toggle!(ui, widget_id("diagram_orbit"), "Trajectory", ed.trajectory)
     orbit_controls!(ui, ed)
     if ed.trajectory && !isempty(ed.seeds)
-        t = last(diagram_orbits!(model, ed.seeds)).duration
+        t = last(diagram_orbits!(model, ed.seeds, DIRECTIONS[ed.direction])).duration
         time = isfinite(t) ? string(round(t; sigdigits=4)) : "—"
         ui_label!(ui, "Estimated time: $time")
     end

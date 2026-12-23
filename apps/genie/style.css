@@ -50,3 +50,5 @@ body { margin:0; background:#f2f6f9; color:#192e46; font:16px system-ui,sans-ser
                           color:white; background:#1f3035; pointer-events:none; z-index:2 }
 #studio[data-style="2"] { --orbit:#157b71; --dx:#745c99; --dy:#b77334 }
 #studio[data-style="3"] { --orbit:#161616; --dx:#444; --dy:#666 }
+#studio:not([data-style="3"]) .stable { color:#235eb2 }
+#studio:not([data-style="3"]) .unstable { color:#b53d28 }
