@@ -278,7 +278,11 @@ with sync_playwright() as playwright:
     check("g.data[0].name === 'Stable' && g.data[0].mode === 'markers'")
     page.get_by_role("button", name="Phase portrait").click()
     page.select_option("#examples", "5")
+    # Wait for the example redraw before editing the next field.
+    page.get_by_role("heading", name="Linear saddle").wait_for()
+    check("g.data.at(-1).name === 'Fixed point' && g.data.at(-1).x.length === 1")
     edit("Final time", "1")
+    check("g.data[3].name === 'Orbit' && g.data[3].x.length === 52")
     direction = page.get_by_label("Integration direction")
     direction.select_option(label="Backward")
     check("g.data[3].name === 'Orbit' && Math.abs(g.data[3].x[0]-2/Math.E) < 1e-5")

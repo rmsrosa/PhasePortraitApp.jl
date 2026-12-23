@@ -30,10 +30,12 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     page.on("pageerror", lambda err: errors.append(str(err)))
     page.on("websocket", lambda ws: errors.append(ws.url))
     page.on("console", lambda msg: print(msg.text) if msg.type == "error" else None)
-    base = f"http://127.0.0.1:{server.server_port}/{prefix}/"
+    origin = f"http://127.0.0.1:{server.server_port}"
+    base = f"{origin}/{prefix}/"
 
     def check_request(request):
-        if not request.url.startswith(base):
+        # PNG and print decode a locally generated SVG blob while offline.
+        if not request.url.startswith((base, f"blob:{origin}/")):
             errors.append(request.url)
 
     page.context.on("request", check_request)
