@@ -221,6 +221,7 @@ function layer_controls!(ui, v)
     v.field = ui_toggle!(ui, widget_id("field"), "Direction field", v.field)
     v.nullclines = ui_toggle!(ui, widget_id("zeros"), "Nullclines", v.nullclines)
     if v.style != 1
+        ui_label!(ui, "Long dashes: x' = 0    Short: y' = 0"; size_px=15f0)
         ui_label!(ui, "Tap an equilibrium to inspect it."; size_px=15f0)
         ui_label!(ui, "Filled: sink    Open: source"; size_px=15f0)
         ui_label!(ui, "Half: saddle    Diamond: unresolved"; size_px=15f0)
@@ -478,7 +479,8 @@ function portrait!(list, v, box, input, interactive, atlas)
     dy_color = classic ? COLORS[3] : rgba(palette.dy...)
     for (paths, color) in ((layers.dx, dx_color), (layers.dy, dy_color))
         for path in paths
-            draw_path!(list, path, v.bounds, px, py, color, 2f0; dashed=true, dash_length=!classic && paths === layers.dy ? 3f0 : 8f0)
+            draw_path!(list, path, v.bounds, px, py, color, 2f0; dashed=true,
+                       dash_length=!classic && paths === layers.dy ? 3f0 : 8f0)
         end
     end
     if v.trajectory
@@ -493,7 +495,10 @@ function portrait!(list, v, box, input, interactive, atlas)
             equilibrium_marker!(list, px(x), py(y), marker_kind(eq.kind), palette, box)
         end
         for eq in info
-            eq.point == v.inspected && inspect!(list, eq, box, px, py, atlas)
+            x, y = eq.point
+            if eq.point == v.inspected && a <= x <= b && c <= y <= d
+                inspect!(list, eq, box, px, py, atlas)
+            end
         end
         return
     end

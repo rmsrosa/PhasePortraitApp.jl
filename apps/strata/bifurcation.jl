@@ -101,10 +101,11 @@ function diagram_controls!(ui, ed, input!::F, style) where {F}
         ui_label!(ui, "Diamond: inconclusive slope"; size_px=15f0)
         ed.show_slice = ui_toggle!(ui, widget_id("slice"), "Parameter slice", ed.show_slice)
         if ed.show_slice
-            ed.fraction = ui_slider!(ui, widget_id("slice_fraction"), "Position", ed.fraction,
-                                     0f0, 1f0; width=260f0)
+            ed.fraction = ui_slider!(ui, widget_id("slice_fraction"), "Relative position",
+                                     ed.fraction, 0f0, 1f0; width=260f0)
             p = round(slice_position(model, ed.fraction); sigdigits=5)
-            ui_label!(ui, names[axis] * " = " * string(p) * "    Filled: stable    Open: unstable"; size_px=14f0)
+            ui_label!(ui, names[axis] * " = " * string(p))
+            ui_label!(ui, "Filled: stable    Open: unstable"; size_px=15f0)
         end
     end
     d = diagram!(model)

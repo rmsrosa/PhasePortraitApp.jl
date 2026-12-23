@@ -425,9 +425,11 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     idle()
     assert field("Scalar derivative").input_value() == "λ*x+x^3-x^5"
     assert branch_at(1, 1.272, [22, 22, 22])
+    # Just above the solid branch, only the filled slice marker has ink.
+    assert not branch_at(0, 1.03, [22, 22, 22])
     page.mouse.click(34, 500)  # Parameter slice at zero
     idle()
-    assert branch_at(0, 1, [22, 22, 22])
+    assert branch_at(0, 1.03, [22, 22, 22])
     assert not errors, errors
     browser.close()
 
