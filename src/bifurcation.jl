@@ -2,13 +2,19 @@ export BIFURCATIONS, Bifurcation, diagram!, diagram_bounds, set_diagram!, select
 
 export diagram_field!, diagram_orbits!, branches!, diagram_slice!
 
+const QUORUM_RHS = "ρ*(0.05+x^2/(1+x^2))-x"
+const INFINITY_RHS = "λ*x^3-x"
+const IMPERFECT_RHS = "λ*x-x^3+a"
+
 const BIFURCATIONS = [
     (name="Supercritical pitchfork", rhs="λ*x-x^3"),
     (name="Saddle-node", rhs="λ-x^2"),
     (name="Transcritical", rhs="λ*x-x^2"),
     (name="Subcritical pitchfork", rhs="λ*x+x^3"),
     (name="Pitchfork with hysteresis", rhs="λ*x+x^3-x^5"),
-    (name="Imperfect pitchfork", rhs="λ*x-x^3+a"),
+    (name="Imperfect pitchfork", rhs=IMPERFECT_RHS),
+    (name="Quorum sensing", rhs=QUORUM_RHS),
+    (name="Bifurcation from infinity", rhs=INFINITY_RHS),
 ]
 
 struct Diagram
@@ -30,6 +36,12 @@ struct Branches
     unstable::Vector{Path}
 end
 
+struct CriticalPoint
+    point::Point
+    kind::Symbol
+end
+
+const EventSlot = Slot{DiagramKey,Vector{CriticalPoint}}
 const BranchSlot = Slot{DiagramKey,Branches}
 const SliceSlot = Slot{Tuple{DiagramKey,Float64},Diagram}
 const FieldSlot = Slot{Tuple{DiagramKey,Int},Vector{Path}}
@@ -47,6 +59,7 @@ mutable struct Bifurcation
     orbits::OrbitSlot
     branches::BranchSlot
     slice::SliceSlot
+    events::EventSlot
 end
 
 function has_y(t)
@@ -65,8 +78,9 @@ function Bifurcation(rhs::String=first(BIFURCATIONS).rhs, previous=nothing)
     settings = Parameter[]
     sweep = 1
     for (i, name) in enumerate(names)
-        initial = rhs == last(BIFURCATIONS).rhs && name == "a" ? 0.25 : 1.0
-        p = Parameter(name, initial, -2., 2.)
+        initial = rhs == IMPERFECT_RHS && name == "a" ? 0.25 : 1.0
+        p = rhs == QUORUM_RHS ? Parameter(name, initial, 0., 3.) :
+                                Parameter(name, initial, -2., 2.)
         if !isnothing(previous)
             for old in previous.settings
                 old.name == name && (p = old)
@@ -76,11 +90,16 @@ function Bifurcation(rhs::String=first(BIFURCATIONS).rhs, previous=nothing)
         push!(settings, p)
     end
     limits = isnothing(previous) ? (-2., 2.) : previous.xlimits
+    if isnothing(previous)
+        rhs == QUORUM_RHS && (limits = (0., 3.))
+        rhs == INFINITY_RHS && (limits = (-6., 6.))
+    end
     cache = Slot{DiagramKey,Diagram}(nothing, Diagram(Point[], Point[], Point[], false))
     return Bifurcation(rhs, term, settings, sweep, limits, cache,
                        FieldSlot(nothing, Path[]), OrbitSlot(nothing, ScalarOrbit[]),
                        BranchSlot(nothing, Branches(Path[],Path[])),
-                       SliceSlot(nothing, Diagram(Point[],Point[],Point[],false)))
+                       SliceSlot(nothing, Diagram(Point[],Point[],Point[],false)),
+                       EventSlot(nothing, CriticalPoint[]))
 end
 
 function diagram_bounds(b)
@@ -373,3 +392,4 @@ function diagram_slice!(b, p::Float64)
 end
 
 include("branches.jl")
+include("critical.jl")
