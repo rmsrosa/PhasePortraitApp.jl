@@ -2,7 +2,7 @@ export BIFURCATIONS, Bifurcation, diagram!, diagram_bounds, set_diagram!, select
 
 export diagram_field!, diagram_orbits!, branches!, diagram_slice!
 
-const QUORUM_RHS = "ρ*(0.05+x^2/(1+x^2))-x"
+const QUORUM_RHS = "ρ*(a+x^2/(1+x^2))-x"
 const INFINITY_RHS = "λ*x^3-x"
 const IMPERFECT_RHS = "λ*x-x^3+a"
 
@@ -78,9 +78,12 @@ function Bifurcation(rhs::String=first(BIFURCATIONS).rhs, previous=nothing)
     settings = Parameter[]
     sweep = 1
     for (i, name) in enumerate(names)
-        initial = rhs == IMPERFECT_RHS && name == "a" ? 0.25 : 1.0
-        p = rhs == QUORUM_RHS ? Parameter(name, initial, 0., 3.) :
-                                Parameter(name, initial, -2., 2.)
+        if rhs == QUORUM_RHS
+            p = Parameter(name, name == "a" ? 0.5 : 1.0, 0., 3.)
+        else
+            initial = rhs == IMPERFECT_RHS && name == "a" ? 0.25 : 1.0
+            p = Parameter(name, initial, -2., 2.)
+        end
         if !isnothing(previous)
             for old in previous.settings
                 old.name == name && (p = old)

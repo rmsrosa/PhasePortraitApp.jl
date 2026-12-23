@@ -185,14 +185,18 @@ local bifurcations. They do not prove a global change in the dynamics.
 ### Quorum sensing
 
 Choose **Quorum sensing** for a dimensionless illustration of collective
-switching. Here x is a signal concentration and ρ is population density.
+switching. Here x is the signal concentration, ρ is the population density
+and a is the baseline production rate per individual.
 The signal promotes its own production through a saturating response.
 
 ```math
-\dot{x}=\rho\left(0.05+\frac{x^2}{1+x^2}\right)-x.
+\dot{x}=\rho\left(a+\frac{x^2}{1+x^2}\right)-x.
 ```
 
-Choose **Strogatz**, enable **Parameter slice** and move it to ρ ≈ 2.
+The sweep starts on ρ with **Fixed a** set to 0.5. At this value there
+is one equilibrium for each nonnegative density. To see hysteresis, change
+**Fixed a** to 0.05. Choose **Strogatz**, enable **Parameter slice** and
+move it to ρ ≈ 2.
 Try vertical orbits starting near x = 0.4 and x = 1.0. They approach
 different attracting equilibria at the same density. The unstable middle
 branch separates the two outcomes. Slowly increasing density from the low
