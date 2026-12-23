@@ -196,12 +196,13 @@ include("../apps/orbits.jl")
 end
 
 @testset "Editable equations and parameters" begin
+    counts = Dict("Duffing oscillator"=>3, "Nine equilibria"=>9)
     for example in EXAMPLES
         system = PlanarSystem(example.rhs)
         @test system.names == [p.name for p in example.params]
         p = Portrait(system=with_parameters(system, [q.value for q in example.params]))
         @test !isempty(layers!(Cache(), p).orbit)
-        @test length(fixedpoints(p)) == (example.name == "Duffing oscillator" ? 3 : 1)
+        @test length(fixedpoints(p)) == get(counts, example.name, 1)
     end
     system = PlanarSystem(("a*x + β*sin(y) - a", "β*y + rate_2*cos(pi)"))
     @test system.names == ["a", "β", "rate_2"]
@@ -234,3 +235,5 @@ end
 include("parser.jl")
 
 include("bifurcation.jl")
+
+include("stability.jl")

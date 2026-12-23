@@ -35,3 +35,65 @@ function diagram_series(orbits, palette)
     return ((o.path, palette[mod1(i, length(palette))])
             for (i, o) in enumerate(orbits) if length(o.path) > 1)
 end
+
+# Clip in data space before converting to Float32 screen coordinates.
+function clip_segment(x, y, u, w, bounds)
+    a, b, c, d = bounds
+    for (lo, hi) in ((a,b), (c,d))
+        min(x,u) > hi && return nothing
+        max(x,u) < lo && return nothing
+        if !(lo <= x <= hi)
+            edge = clamp(x, lo, hi)
+            y += (edge - x) / (u - x) * (w - y)
+            x = edge
+        end
+        if !(lo <= u <= hi)
+            edge = clamp(u, lo, hi)
+            w += (edge - u) / (x - u) * (y - w)
+            u = edge
+        end
+        x, y, u, w = y, x, w, u
+    end
+    return (x, y, u, w)
+end
+
+# Equally spaced tips on the visible arc in normalized plot coordinates.
+# Each pair is an independent tangent, so clipping never bridges a gap.
+function arrow_steps(path, bounds, count)
+    steps = Tuple{Point,Point}[]
+    if count == 0
+        for i in arrow_indices(path, bounds)
+            push!(steps, (path[i-1],path[i]))
+        end
+        return steps
+    end
+    a,b,c,d = bounds
+    width, height = b-a, d-c
+    segments = NTuple{5,Float64}[]
+    total = 0.
+    for i in 2:length(path)
+        segment = clip_segment(path[i-1]..., path[i]..., bounds)
+        isnothing(segment) && continue
+        x,y,u,v = segment
+        arc = hypot((u-x)/width, (v-y)/height)
+        isfinite(arc) && arc > 0 || continue
+        push!(segments, (x,y,u-x,v-y,arc))
+        total += arc
+    end
+    total < 0.04 && return steps
+    n = min(count, max(1, floor(Int,total/0.09)))
+    j, previous = 1, 0.
+    for (x,y,dx,dy,arc) in segments
+        while j <= n && j*total/(n+1) <= previous + arc
+            t = (j*total/(n+1) - previous)/arc
+            tip = (x+t*dx,y+t*dy)
+            # Repeated revolutions can land on the same visible point.
+            if !any(s -> hypot((tip[1]-s[2][1])/width, (tip[2]-s[2][2])/height) < 0.035, steps)
+                push!(steps, ((x,y),tip))
+            end
+            j += 1
+        end
+        previous += arc
+    end
+    return steps
+end

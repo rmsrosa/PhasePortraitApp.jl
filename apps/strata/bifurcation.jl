@@ -14,6 +14,8 @@ Base.@kwdef mutable struct DiagramEditor
     inputs::Vector{TextBuffer} = bound_buffers(diagram_bounds(model))
     fixed::Vector{TextBuffer} = fixed_buffers(model)
     density::Int = 15
+    show_slice::Bool = false
+    fraction::Float32 = 0.5f0
     mode::Int32 = 2
     seeds::Path = Point[]
     field::Bool = true
@@ -43,7 +45,7 @@ function apply_scalar!(ed)
     ed.error = ""
 end
 
-function diagram_controls!(ui, ed, input!::F) where {F}
+function diagram_controls!(ui, ed, input!::F, style) where {F}
     selected = ui_dropdown!(ui, widget_id("scalar_examples"), ed.selected, DIAGRAM_OPTIONS; width=272f0)
     if selected != ed.selected
         ed.selected = selected
@@ -90,9 +92,21 @@ function diagram_controls!(ui, ed, input!::F) where {F}
         ui_label!(ui, "Use finite fixed values."; color=COLORS[3])
     end
     ui_label!(ui, "Equilibria   /   f(x, " * names[axis] * ") = 0")
-    ui_label!(ui, "Stable", color=BRANCH_COLORS[1])
-    ui_label!(ui, "Unstable", color=BRANCH_COLORS[2])
-    ui_label!(ui, "Inconclusive linearization", color=BRANCH_COLORS[3])
+    if style == 1
+        ui_label!(ui, "Stable", color=BRANCH_COLORS[1])
+        ui_label!(ui, "Unstable", color=BRANCH_COLORS[2])
+        ui_label!(ui, "Inconclusive linearization", color=BRANCH_COLORS[3])
+    else
+        ui_label!(ui, "Solid: stable    Dashed: unstable"; size_px=15f0)
+        ui_label!(ui, "Diamond: inconclusive slope"; size_px=15f0)
+        ed.show_slice = ui_toggle!(ui, widget_id("slice"), "Parameter slice", ed.show_slice)
+        if ed.show_slice
+            ed.fraction = ui_slider!(ui, widget_id("slice_fraction"), "Position", ed.fraction,
+                                     0f0, 1f0; width=260f0)
+            p = round(slice_position(model, ed.fraction); sigdigits=5)
+            ui_label!(ui, names[axis] * " = " * string(p) * "    Filled: stable    Open: unstable"; size_px=14f0)
+        end
+    end
     d = diagram!(model)
     if d.truncated
         ui_label!(ui, "Sample limit reached. Zoom in."; color=COLORS[3])

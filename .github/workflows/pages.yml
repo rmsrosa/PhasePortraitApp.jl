@@ -8,6 +8,7 @@ on:
       - Project.toml
       - src/**
       - apps/orbits.jl
+      - apps/presentation.jl
       - apps/navigation.jl
       - apps/gestures.js
       - apps/gesture_smoke.py

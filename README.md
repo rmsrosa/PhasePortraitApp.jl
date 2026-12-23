@@ -65,7 +65,7 @@ published version can lag behind this checkout.
 ## Choosing or editing a system
 
 Load the Van der Pol oscillator, damped pendulum, Duffing oscillator, Hopf
-normal form or linear saddle from the menu. Each example loads its own
+normal form, linear saddle or **Nine equilibria** from the menu. Each example loads its own
 parameter defaults. The axes, starting points and integration time stay in place.
 
 Edit either right-hand side and press **Enter** or
@@ -98,6 +98,28 @@ by first appearance across the two fields.
   nesting to 64 levels. Incomplete expressions and unsupported syntax keep
   the last valid portrait.
 
+## Plot styles and equilibrium inspection
+
+**Classic** keeps the original colors and markers. Choose **Strogatz** for
+a light background with dark equilibrium symbols and teal curves, or
+**Monochrome** for a grayscale plot. Both styles work in either view.
+
+In **Phase portrait**, load **Nine equilibria** and try clicking or tapping
+the origin. The inspector shows a saddle with eigenvalues 1 and −1.
+Inspecting a marker preserves your trajectories. Click elsewhere on the
+plot to set a starting point.
+
+| Marker | Planar linearization |
+| --- | --- |
+| ● Filled | Sink, including stable nodes and foci |
+| ○ Open | Source, including unstable nodes and foci |
+| ◐ Half-filled | Saddle |
+| ◆ Diamond | Nonhyperbolic or inconclusive |
+
+**Orbit arrows** sets the requested number of arrowheads per path.
+**Arrow size** changes their size. The app spaces tips along the visible
+arc in normalized axis coordinates and skips crowded or overlapping tips.
+
 ## Bifurcation diagrams
 
 Choose **Bifurcation diagram** at the top of the controls. For the scalar
@@ -108,7 +130,15 @@ portrait** restores your equations, axes and starting points.
 Start with the supercritical pitchfork `λ*x-x^3`. For λ < 0 the origin is
 stable. For λ > 0 it is unstable and two stable equilibria appear at
 x = ±√λ. The other examples are a saddle-node, a transcritical bifurcation,
-a subcritical pitchfork and an imperfect pitchfork.
+a subcritical pitchfork, a pitchfork with hysteresis and an imperfect pitchfork.
+
+In **Strogatz** and **Monochrome**, solid curves indicate stable equilibria,
+dashed curves indicate unstable equilibria and diamonds flag inconclusive
+linearizations. Enable **Parameter slice** to move a vertical line through
+the diagram. The app solves for equilibria at the selected parameter,
+showing stable roots as filled circles and unstable roots as open circles.
+Try **Pitchfork with hysteresis** at λ = −0.1 to see three stable and
+two unstable equilibria.
 
 1. Edit the right-hand side and press **Enter**, **Tab** or **Apply equation**.
    Use the [equation syntax](#equation-syntax) with x and at least one
@@ -173,7 +203,7 @@ SDL2 at startup on macOS. If the driver does not send contacts, use
   mode keeps the latest point. **Clear orbits** removes all starting points.
 - **Cursor** shows the coordinates under the pointer and clears outside the
   plot. Both equations appear on separate lines above the controls.
-- Arrowheads on the orbits indicate forward time. The starting dots and
+- Arrowheads on the orbits indicate forward time. In Classic, starting dots and
   curves use matching colors from a repeating five-color palette.
 - Type values directly or use the up/down arrows to change a limit or the
   final time by one unit. Set **Final time** to a finite, positive number to
@@ -188,10 +218,10 @@ SDL2 at startup on macOS. If the driver does not send contacts, use
 - If a trajectory overflows or exceeds the solver budget, the other layers
   remain available. Click a different point or change a parameter to retry.
 - **Grid density** sets the number of field samples per axis (5 to 41,
-  default 19). Pink markers show fixed points. Clearing trajectories
+  default 19). In Classic, pink markers show fixed points. Clearing trajectories
   leaves these markers in place.
 - Toggle the trajectories, direction arrows and nullclines independently.
-  Dashed nullclines mark where the respective velocity components vanish.
+  Dashed or dotted nullclines mark where the respective velocity components vanish.
   Trajectories use solid lines.
 
 ## Numerical design
@@ -210,6 +240,12 @@ and does not trace continua of equilibria. Interpret plots near singularities
 with care. A nonfinite sample suppresses that component’s nullclines, and
 discontinuities can look like zero crossings.
 
+`src/stability.jl` estimates the planar Jacobian by centered differences
+at two scales and checks one-sided agreement. The eigenvalues describe
+local linear behavior. Near-zero real parts, uncertain derivatives and
+nearly coincident eigenvalues can prevent a finer classification. Purely
+imaginary eigenvalues alone cannot establish a nonlinear center.
+
 Adding a starting point reuses the other trajectories. Changing the final
 time recomputes all selected trajectories. Density affects only arrows. Axis changes
 invalidate the sampled field, nullclines and fixed points. Changing an
@@ -225,6 +261,11 @@ The result is cached until the equation, sweep, limits or fixed values
 change. A warning appears if the 6,000-sample display budget is reached.
 Close branches, isolated roots, discontinuities and very narrow folds
 can be missed or misclassified. Zoom in to resample a smaller region.
+
+`src/branches.jl` joins roots on neighboring grid edges into paths and
+splits them at changes of stability. Ambiguous cells can leave gaps.
+Moving the slice resamples one column without rebuilding the diagram.
+Changing the plot style or arrow settings reuses existing trajectories.
 
 Each scalar orbit follows the sign of f on the clicked parameter slice.
 It stops at the view boundary or a small distance before the first detected

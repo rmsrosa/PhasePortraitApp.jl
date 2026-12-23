@@ -1,6 +1,7 @@
 using Strata
 using PhasePortraitApp
 include("../orbits.jl")
+include("../presentation.jl")
 include("../navigation.jl")
 
 const APP_VERSION = "v$(pkgversion(PhasePortraitApp))"
@@ -15,6 +16,10 @@ include("bifurcation.jl")
 
 Base.@kwdef mutable struct Viewer
     screen::Int32 = 1
+    style::Int32 = 1
+    inspected::Point = (NaN,NaN)
+    arrow_count::Int = 3
+    arrow_size::Int = 12
     diagram::DiagramEditor = DiagramEditor()
     cache::Cache = Cache()
     system::PlanarSystem = PlanarSystem(first(EXAMPLES).rhs)
@@ -144,13 +149,20 @@ function controls!(ui, v, input!::F = ui_text_input!; height=0f0) where {F}
     push_style!(ui; font_sm=13f0)
     v.screen = ui_segmented!(ui, widget_id("view_mode"), VIEWS, v.screen;
                              height=ui.theme.panel_header_h - 4f0)
+    v.style = ui_segmented!(ui, widget_id("plot_style"), PLOT_STYLES, v.style; height=30f0)
     pop_style!(ui)
     begin_scroll!(ui, scroll_id(v); gap=5f0, padding=Edges(4f0))
     if v.screen == 1
         portrait_controls!(ui, v, input!)
     else
-        diagram_controls!(ui, v.diagram, input!)
+        diagram_controls!(ui, v.diagram, input!, v.style)
         cursor_label!(ui, v)
+    end
+    if v.style != 1
+        v.arrow_count = round(Int, ui_slider!(ui, widget_id("arrow_count"), "Orbit arrows",
+            Float32(v.arrow_count), 1f0, 6f0; width=260f0, is_int=true))
+        v.arrow_size = round(Int, ui_slider!(ui, widget_id("arrow_size"), "Arrow size",
+            Float32(v.arrow_size), 8f0, 18f0; width=260f0, is_int=true))
     end
     end_scroll!(ui)
     end_container!(ui)
@@ -208,11 +220,17 @@ function layer_controls!(ui, v)
     v.trajectory = ui_toggle!(ui, widget_id("orbit"), "Trajectory", v.trajectory)
     v.field = ui_toggle!(ui, widget_id("field"), "Direction field", v.field)
     v.nullclines = ui_toggle!(ui, widget_id("zeros"), "Nullclines", v.nullclines)
-    begin_hstack!(ui; height=21f0)
-    ui_label!(ui, "x' = 0"; color=COLORS[2])
-    ui_label!(ui, "y' = 0"; color=COLORS[3])
-    ui_label!(ui, "Fixed point"; color=FIXED_COLOR)
-    end_container!(ui)
+    if v.style != 1
+        ui_label!(ui, "Tap an equilibrium to inspect it."; size_px=15f0)
+        ui_label!(ui, "Filled: sink    Open: source"; size_px=15f0)
+        ui_label!(ui, "Half: saddle    Diamond: unresolved"; size_px=15f0)
+    else
+        begin_hstack!(ui; height=21f0)
+        ui_label!(ui, "x' = 0"; color=COLORS[2])
+        ui_label!(ui, "y' = 0"; color=COLORS[3])
+        ui_label!(ui, "Fixed point"; color=FIXED_COLOR)
+        end_container!(ui)
+    end
     orbit_controls!(ui, v)
     cursor_label!(ui, v)
 end
@@ -250,27 +268,6 @@ function viewport(r, v)
                 Float32(width), Float32(height))
 end
 
-# Clip in data space before converting to Float32 screen coordinates.
-function clip_segment(x, y, u, w, bounds)
-    a, b, c, d = bounds
-    for (lo, hi) in ((a,b), (c,d))
-        min(x,u) > hi && return nothing
-        max(x,u) < lo && return nothing
-        if !(lo <= x <= hi)
-            edge = clamp(x, lo, hi)
-            y += (edge - x) / (u - x) * (w - y)
-            x = edge
-        end
-        if !(lo <= u <= hi)
-            edge = clamp(u, lo, hi)
-            w += (edge - u) / (x - u) * (y - w)
-            u = edge
-        end
-        x, y, u, w = y, x, w, u
-    end
-    return (x, y, u, w)
-end
-
 function cursor_point(box, bounds, input)
     box.w > 0 && box.h > 0 || return nothing
     u = (input.mouse_x - box.x) / box.w
@@ -281,10 +278,10 @@ function cursor_point(box, bounds, input)
     return validseed(point) ? point : nothing
 end
 
-function draw_path!(list, path, bounds, px, py, color, width; dashed=false)
+function draw_path!(list, path, bounds, px, py, color, width; dashed=false, dash_length=8f0)
     # Carry the dash start across contour vertices in screen pixels.
     dash_start = 0f0
-    dash_length, gap = 8f0, 6f0
+    gap = 6f0
     stroke = Stroke(color, width)
     for i in 2:length(path)
         segment = clip_segment(path[i-1]..., path[i]..., bounds)
@@ -309,15 +306,16 @@ function draw_path!(list, path, bounds, px, py, color, width; dashed=false)
     end
 end
 
-function draw_direction!(list, from, to, px, py, color)
+function draw_direction!(list, from, to, px, py, color, size)
     x, y = px(to[1]), py(to[2])
     dx, dy = x - px(from[1]), y - py(from[2])
     distance = hypot(dx, dy)
     isfinite(distance) && distance > 0 || return
     u, v = dx/distance, dy/distance
-    base_x, base_y = x - 12f0*u, y - 12f0*v
-    head = Triangle(Vec2(x,y), Vec2(base_x - 5f0*v, base_y + 5f0*u),
-                    Vec2(base_x + 5f0*v, base_y - 5f0*u))
+    base_x, base_y = x - size*u, y - size*v
+    radius = size * (5f0/12f0)
+    head = Triangle(Vec2(x,y), Vec2(base_x - radius*v, base_y + radius*u),
+                    Vec2(base_x + radius*v, base_y - radius*u))
     draw!(list, head, Fill(color))
 end
 
@@ -331,19 +329,72 @@ function select_seed!(v, box, bounds, input, interactive)
     end
 end
 
-function draw_orbits!(list, series, seeds, bounds, px, py)
+function draw_orbits!(list, series, seeds, bounds, px, py, v)
     a, b, c, d = bounds
     for (path, color) in series
-        draw_path!(list, path, bounds, px, py, color, 2.5f0)
-        for i in arrow_indices(path, bounds)
-            draw_direction!(list, path[i-1], path[i], px, py, color)
+        stroke = v.style == 1 ? color : rgba(plot_colors(v.style).curve...)
+        draw_path!(list, path, bounds, px, py, stroke, 2.5f0)
+        for (from, to) in arrow_steps(path, bounds, v.style == 1 ? 0 : v.arrow_count)
+            draw_direction!(list, from, to, px, py, stroke, v.style == 1 ? 12f0 : Float32(v.arrow_size))
         end
     end
     for (i, (x,y)) in enumerate(seeds)
         a <= x <= b && c <= y <= d || continue
         dot = Circle(px(x), py(y), 5f0)
-        draw!(list, dot, Fill(ORBIT_COLORS[mod1(i, length(ORBIT_COLORS))]))
+        color = v.style == 1 ? ORBIT_COLORS[mod1(i, length(ORBIT_COLORS))] : rgba(plot_colors(v.style).curve...)
+        draw!(list, dot, Fill(color))
         draw!(list, dot, Stroke(rgba(255,255,255), 1.5f0))
+    end
+end
+
+function equilibrium_marker!(list, x, y, kind, palette, box)
+    ink = rgba(palette.ink...)
+    if kind == :uncertain
+        color = Fill(rgba(palette.accent...))
+        a,b = Vec2(x-6f0,y), Vec2(x+6f0,y)
+        draw!(list, Triangle(a,Vec2(x,y-6f0),b), color)
+        draw!(list, Triangle(a,b,Vec2(x,y+6f0)), color)
+        return
+    end
+    dot = Circle(x,y,6f0)
+    draw!(list, dot, Fill(kind == :stable ? ink : rgba(palette.paper...)))
+    if kind == :saddle
+        set_clip!(list, box.x,box.y,x-box.x,box.h)
+        draw!(list, dot, Fill(ink))
+        set_clip!(list, box.x,box.y,box.w,box.h)
+    end
+    draw!(list, dot, Stroke(ink,2f0))
+end
+
+function draw_branches!(list, ed, bounds, px, py, palette, box)
+    diagram = diagram!(ed.model)
+    paths = branches!(ed.model)
+    for (i, group) in enumerate((paths.stable, paths.unstable)), path in group
+        draw_path!(list, path, bounds, px, py, rgba(palette.curve...), 2.7f0; dashed=i==2)
+    end
+    for (p,x) in diagram.inconclusive
+        equilibrium_marker!(list, px(p), py(x), :uncertain, palette, box)
+    end
+    ed.show_slice || return
+    p = slice_position(ed.model, ed.fraction)
+    roots = diagram_slice!(ed.model, p)
+    draw_path!(list, [(p,bounds[3]),(p,bounds[4])], bounds, px, py,
+               rgba(palette.ink...), 1f0; dashed=true, dash_length=3f0)
+    for (points, kind) in ((roots.stable,:stable), (roots.unstable,:unstable), (roots.inconclusive,:uncertain))
+        for (_,x) in points
+            equilibrium_marker!(list, px(p), py(x), kind, palette, box)
+        end
+    end
+end
+
+function inspect!(list, eq, box, px, py, atlas)
+    x,y = eq.point
+    left = clamp(px(x)-120f0, box.x, max(box.x,box.x+box.w-295f0))
+    top = py(y)-box.y > 84f0 ? py(y)-83f0 : py(y)+12f0
+    draw!(list, Rect(left,top,295f0,70f0), Fill(rgba(29,44,58)))
+    labels = (stability_label(eq.kind), string(round.(eq.point; sigdigits=4)), spectrum_label(eq))
+    for (i, label) in enumerate(labels)
+        draw_sdf_text!(list, atlas, left+9f0, top+7f0+(i-1)*20f0, label, 14f0, rgba(255,255,255))
     end
 end
 
@@ -352,9 +403,12 @@ function portrait!(list, v, box, input, interactive, atlas)
     box.w > 0 && box.h > 0 || return
     px(x) = Float32(box.x + (x-a)/(b-a) * box.w)
     py(y) = Float32(box.y + (d-y)/(d-c) * box.h)
-    draw!(list, box, Fill(rgba(16,30,48)))
+    classic = v.style == 1
+    palette = plot_colors(v.style)
+    field_color = classic ? COLORS[1] : rgba(palette.field...)
+    draw!(list, box, Fill(classic ? rgba(16,30,48) : rgba(palette.paper...)))
     ink = rgba(180,198,218)
-    grid = Stroke(rgba(44,64,85), 1f0)
+    grid = Stroke(classic ? rgba(44,64,85) : rgba(221,225,224), 1f0)
     label(x,y,t) = draw_sdf_text!(list, atlas, x, y, t, 14f0, ink)
     for x in range(a,b; length=5)
         draw!(list, Line(px(x),py(c),px(x),py(d)), grid)
@@ -379,38 +433,69 @@ function portrait!(list, v, box, input, interactive, atlas)
         select_seed!(ed, box, bounds, input, interactive)
         if ed.field
             for path in diagram_field!(model, ed.density)
-                draw_path!(list, path, bounds, px, py, COLORS[1], 1f0)
+                draw_path!(list, path, bounds, px, py, field_color, 1f0)
             end
         end
-        samples = diagram!(model)
-        for (i, points) in enumerate((samples.stable, samples.unstable, samples.inconclusive))
-            for (p, x) in points
-                draw!(list, Circle(px(p), py(x), i == 3 ? 4f0 : 1.8f0), Fill(BRANCH_COLORS[i]))
+        if classic
+            samples = diagram!(model)
+            for (i, points) in enumerate((samples.stable, samples.unstable, samples.inconclusive))
+                for (p, x) in points
+                    draw!(list, Circle(px(p), py(x), i == 3 ? 4f0 : 1.8f0), Fill(BRANCH_COLORS[i]))
+                end
             end
+        else
+            draw_branches!(list, ed, bounds, px, py, palette, box)
         end
         if ed.trajectory
             orbits = diagram_orbits!(model, ed.seeds)
-            draw_orbits!(list, diagram_series(orbits, ORBIT_COLORS), ed.seeds, bounds, px, py)
+            draw_orbits!(list, diagram_series(orbits, ORBIT_COLORS), ed.seeds, bounds, px, py, v)
         end
         return
     end
-    select_seed!(v, box, v.bounds, input, interactive)
     system = with_parameters(v.system, [param.value for param in v.settings])
     p = Portrait(; system, final_time=v.final_time, bounds=v.bounds, density=v.density,
                  trajectory=v.trajectory, field=v.field, nullclines=v.nullclines, equal=v.equal)
+    inspected = false
+    if !classic && interactive && input.mouse_clicked
+        v.inspected = (NaN,NaN)
+        distance = 10f0
+        for eq in equilibria!(v.cache, p)
+            x,y = eq.point
+            a <= x <= b && c <= y <= d || continue
+            gap = hypot(px(x)-input.mouse_x, py(y)-input.mouse_y)
+            if gap < distance
+                inspected, distance, v.inspected = true, gap, eq.point
+            end
+        end
+    end
+    inspected || select_seed!(v, box, v.bounds, input, interactive)
     layers = layers!(v.cache, p, v.seeds)
     v.failed = trajectory_failed(p, layers, length(v.seeds))
     for path in layers.field
-        draw_path!(list, path, v.bounds, px, py, COLORS[1], 1f0)
+        draw_path!(list, path, v.bounds, px, py, field_color, 1f0)
     end
-    for (paths, color) in ((layers.dx, COLORS[2]), (layers.dy, COLORS[3]))
+    dx_color = classic ? COLORS[2] : rgba(palette.dx...)
+    dy_color = classic ? COLORS[3] : rgba(palette.dy...)
+    for (paths, color) in ((layers.dx, dx_color), (layers.dy, dy_color))
         for path in paths
-            draw_path!(list, path, v.bounds, px, py, color, 2f0; dashed=true)
+            draw_path!(list, path, v.bounds, px, py, color, 2f0; dashed=true, dash_length=!classic && paths === layers.dy ? 3f0 : 8f0)
         end
     end
     if v.trajectory
         series = visible_orbits(v.cache, v.seeds, ORBIT_COLORS)
-        draw_orbits!(list, series, v.seeds, v.bounds, px, py)
+        draw_orbits!(list, series, v.seeds, v.bounds, px, py, v)
+    end
+    if !classic
+        info = equilibria!(v.cache, p)
+        for eq in info
+            x,y = eq.point
+            a <= x <= b && c <= y <= d || continue
+            equilibrium_marker!(list, px(x), py(y), marker_kind(eq.kind), palette, box)
+        end
+        for eq in info
+            eq.point == v.inspected && inspect!(list, eq, box, px, py, atlas)
+        end
+        return
     end
     for (x,y) in fixedpoints(p, v.cache)
         a <= x <= b && c <= y <= d || continue

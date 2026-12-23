@@ -1,6 +1,7 @@
 using Genie, Stipple, Stipple.ReactiveTools, StipplePlotly
 using PhasePortraitApp
 include("../orbits.jl")
+include("../presentation.jl")
 include("../navigation.jl")
 
 const APP_VERSION = "v$(pkgversion(PhasePortraitApp))"
@@ -19,63 +20,121 @@ function trace(paths, color, width; dash="solid")
     return (; x, y, type="scatter", mode="lines", line=(; color, width, dash))
 end
 
-function direction_trace(path, bounds, color)
-    indices = arrow_indices(path, bounds)
+function direction_trace(path, bounds, color, count, size)
+    steps = arrow_steps(path, bounds, count)
     # Plotly uses the preceding hidden marker to orient each visible arrow.
-    points = Point[path[j] for i in indices for j in (i-1, i)]
-    marker = (; symbol="arrow", angleref="previous", size=repeat([0, 14], length(indices)),
+    points = Point[p for pair in steps for p in pair]
+    marker = (; symbol="arrow", angleref="previous", size=repeat([0, size], length(steps)),
               color, line=(width=0,))
     return (; x=first.(points), y=last.(points), mode="markers", marker, name="Direction")
 end
 
-function orbit_traces!(data, series, markers, bounds)
+css(rgb) = "rgb($(join(rgb, ",")))"
+
+function display_options(style, count, size)
+    colors = plot_colors(style)
+    classic = style == 1
+    return (; classic, ink=css(colors.ink), paper=classic ? "white" : css(colors.paper),
+            curve=css(colors.curve), accent=css(colors.accent),
+            field=classic ? "#89a7b6" : css(colors.field),
+            dx=classic ? "#099384" : css(colors.dx), dy=classic ? "#dc762b" : css(colors.dy),
+            orbits=classic ? ORBIT_COLORS : (css(colors.curve),),
+            count=classic ? 0 : count, size=classic ? 14 : size)
+end
+
+function orbit_traces!(data, series, markers, bounds, opts)
     directions = Any[]
     for (path, color) in series
         push!(data, (; trace((path,), color, 2.6)..., name="Orbit"))
-        push!(directions, direction_trace(path, bounds, color))
+        push!(directions, direction_trace(path, bounds, color, opts.count, opts.size))
     end
     append!(data, directions)
-    colors = [ORBIT_COLORS[mod1(i, length(ORBIT_COLORS))] for i in eachindex(markers)]
+    colors = [opts.orbits[mod1(i, length(opts.orbits))] for i in eachindex(markers)]
     push!(data, (; x=first.(markers), y=last.(markers), mode="markers", name="Start",
                  marker=(size=11, color=colors, line=(width=2, color="white"))))
 end
 
-function figure_for(s, p, seeds, cache)
+function equilibrium_trace(points, kinds, opts)
+    symbol = [k == :uncertain ? "diamond" : "circle" for k in kinds]
+    color = [k == :uncertain ? opts.accent : k == :stable ? opts.ink : opts.paper for k in kinds]
+    marker = (; symbol, color, size=13, line=(color=opts.ink, width=2))
+    return (; x=first.(points), y=last.(points), mode="markers", marker)
+end
+
+# Layer a semicircle of fixed pixel size over each saddle's open marker.
+function saddle_shape((x,y), ink)
+    return (; type="path", xref="x", yref="y", xanchor=x, yanchor=y,
+              xsizemode="pixel", ysizemode="pixel", fillcolor=ink, line=(width=0,),
+              path="M 0,-6 C -3.31,-6 -6,-3.31 -6,0 C -6,3.31 -3.31,6 0,6 Z")
+end
+
+function figure_for(s, p, seeds, cache, opts)
     markers = p.trajectory ? seeds : Point[]
-    equilibria = fixedpoints(p, cache)
     a,b,c,d = p.bounds
-    data = Any[trace(s.field, "#89a7b6", 1.1), trace(s.dx, "#099384", 2; dash="dash"),
-               trace(s.dy, "#dc762b", 2; dash="dash")]
-    orbit_traces!(data, visible_orbits(cache, markers, ORBIT_COLORS), markers, p.bounds)
-    push!(data, (; x=first.(equilibria), y=last.(equilibria), mode="markers", name="Fixed point",
-                 marker=(symbol="diamond", size=12, color="#bd315a", line=(width=2, color="white"))))
+    data = Any[trace(s.field, opts.field, 1.1), trace(s.dx, opts.dx, 2; dash="dash"),
+               trace(s.dy, opts.dy, 2; dash=opts.classic ? "dash" : "dot")]
+    orbit_traces!(data, visible_orbits(cache, markers, opts.orbits), markers, p.bounds, opts)
+    shapes = Any[]
+    if opts.classic
+        points = fixedpoints(p, cache)
+        push!(data, (; x=first.(points), y=last.(points), mode="markers", name="Fixed point",
+                     marker=(symbol="diamond", size=12, color="#bd315a", line=(width=2, color="white"))))
+    else
+        eqs = equilibria!(cache, p)
+        points = [eq.point for eq in eqs]
+        kinds = [marker_kind(eq.kind) for eq in eqs]
+        text = [join((stability_label(eq.kind), string(round.(eq.point; sigdigits=4)),
+                      spectrum_label(eq)), " · ") for eq in eqs]
+        push!(data, (; equilibrium_trace(points, kinds, opts)..., name="Equilibria", text))
+        append!(shapes, saddle_shape(eq.point, opts.ink) for eq in eqs if eq.kind == :saddle)
+    end
     axis(lo, hi, name) = (; range=[lo,hi], title=(text=name,), fixedrange=true,
                            constrain="domain", gridcolor="#e3ebf0", zerolinecolor="#8399aa")
-    layout = (; xaxis=axis(a,b,"x"),
+    layout = (; xaxis=axis(a,b,"x"), shapes, plot_bgcolor=opts.paper,
               yaxis=(; axis(c,d,"y")..., scaleanchor=p.equal ? "x" : false),
               margin=(l=56,r=25,t=20,b=52), showlegend=false, hovermode=false,
               dragmode=false, autosize=true)
     return Dict{String,Any}("data"=>data, "layout"=>layout)
 end
 
-function diagram_figure(model, d, field, orbits, seeds)
+function diagram_figure(model, d, field, orbits, seeds, opts, slice)
     a, b, c, e = diagram_bounds(model)
     name = model.settings[model.sweep].name
     branch(path, name, color, size) =
         (; x=first.(path), y=last.(path), name, type="scatter", mode="markers", marker=(; color, size))
-    data = Any[branch(d.stable, "Stable", "#087961", 4),
-               branch(d.unstable, "Unstable", "#cc452c", 4),
-               branch(d.inconclusive, "Inconclusive", "#7851aa", 9)]
+    data = Any[]
+    if opts.classic
+        push!(data, branch(d.stable, "Stable", "#087961", 4),
+              branch(d.unstable, "Unstable", "#cc452c", 4),
+              branch(d.inconclusive, "Inconclusive", "#7851aa", 9))
+    end
     if !isempty(field)
-        push!(data, (; trace(field, "#89a7b6", 1.1)..., name="Direction field", hoverinfo="skip"))
+        push!(data, (; trace(field, opts.field, 1.1)..., name="Direction field", hoverinfo="skip"))
+    end
+    if !opts.classic
+        paths = branches!(model)
+        push!(data, (; trace(paths.stable, opts.curve, 2.7)..., name="Stable"),
+              (; trace(paths.unstable, opts.curve, 2.7; dash="dash")..., name="Unstable"),
+              (; equilibrium_trace(d.inconclusive, fill(:uncertain, length(d.inconclusive)), opts)...,
+                 name="Inconclusive"))
+        if !isnothing(slice)
+            roots = diagram_slice!(model, slice)
+            push!(data, (; trace(([(slice,c),(slice,e)],), opts.ink, 1; dash="dot")...,
+                         name="Parameter slice", hoverinfo="skip"))
+            for (group, kind) in ((roots.stable,:stable), (roots.unstable,:unstable),
+                                  (roots.inconclusive,:uncertain))
+                isempty(group) && continue
+                push!(data, (; equilibrium_trace(group, fill(kind,length(group)), opts)..., name=string(kind)))
+            end
+        end
     end
     if !isempty(seeds)
-        orbit_traces!(data, diagram_series(orbits, ORBIT_COLORS), seeds, diagram_bounds(model))
+        orbit_traces!(data, diagram_series(orbits, opts.orbits), seeds, diagram_bounds(model), opts)
     end
     axis(lo, hi, label) = (; range=[lo,hi], title=(text=label,), fixedrange=true,
                              gridcolor="#e3ebf0", zerolinecolor="#8399aa")
     layout = (; xaxis=axis(a,b,name), yaxis=axis(c,e,"x"), margin=(l=56,r=25,t=20,b=52),
-              showlegend=false, hovermode="closest", dragmode=false, autosize=true)
+              plot_bgcolor=opts.paper, showlegend=false, hovermode="closest", dragmode=false, autosize=true)
     return Dict{String,Any}("data"=>data, "layout"=>layout)
 end
 
@@ -84,6 +143,12 @@ function diagram_fields(b)
 end
 
 @app Explorer begin
+    @in plot_style = 1
+    @in arrow_count = 3
+    @in arrow_size = 12
+    @in show_slice = false
+    @in slice_fraction = 0.5
+    @out slice_readout = ""
     @in diagram_mode = false
     @private scalar = Bifurcation()
     @in scalar_command = String[]
@@ -234,8 +299,10 @@ end
         end
     end
 
-    @onchange isready, diagram_mode, diagram_revision, scalar_inputs, diagram_starts, diagram_density, diagram_field, diagram_trajectory begin
+    @onchange isready, diagram_mode, diagram_revision, scalar_inputs, diagram_starts, diagram_density, diagram_field, diagram_trajectory, plot_style, arrow_count, arrow_size, show_slice, slice_fraction begin
         isready && diagram_mode || return
+        plot_style in eachindex(PLOT_STYLES) && arrow_count in 1:6 && arrow_size in 8:18 || return
+        opts = display_options(plot_style, arrow_count, arrow_size)
         length(scalar_inputs) == 4 + length(scalar.settings) || return
         diagram_density in DENSITIES || return
         iseven(length(diagram_starts)) && all(isfinite, diagram_starts) || return
@@ -265,11 +332,16 @@ end
         else
             "—"
         end
-        figure = diagram_figure(scalar, d, arrows, orbits, seeds)
+        0 <= slice_fraction <= 1 || return
+        slice = show_slice && !opts.classic ? slice_position(scalar, slice_fraction) : nothing
+        slice_readout = isnothing(slice) ? "" : string(round(slice; sigdigits=5))
+        figure = diagram_figure(scalar, d, arrows, orbits, seeds, opts, slice)
     end
 
-    @onchange isready, diagram_mode, revision, time_input, axis_inputs, starts, density, trajectory, field, nullclines, equal begin
+    @onchange isready, diagram_mode, revision, time_input, axis_inputs, starts, density, trajectory, field, nullclines, equal, plot_style, arrow_count, arrow_size begin
         isready && !diagram_mode || return
+        plot_style in eachindex(PLOT_STYLES) && arrow_count in 1:6 && arrow_size in 8:18 || return
+        opts = display_options(plot_style, arrow_count, arrow_size)
         if !iseven(length(starts)) || !all(isfinite, starts)
             message = PhasePortraitApp.SEED_MESSAGE
             return
@@ -296,7 +368,7 @@ end
         else
             ""
         end
-        figure = figure_for(paths, state, seeds, memo)
+        figure = figure_for(paths, state, seeds, memo, opts)
     end
 end
 
@@ -332,12 +404,25 @@ function coordinates(e) {
   if (u>=0 && u<=x._length && v>=0 && v<=y._length)
     return [x.p2d(u), y.p2d(v)]
 }
+const inspection = document.querySelector('#inspection')
 const selectSeed = e => {
   const point = coordinates(e)
   if (!point) return
   if (this.diagram_mode) {
     this.diagram_starts = [...(this.diagram_multiple ? this.diagram_starts : []), ...point]
   } else {
+    const g = chart.querySelector('.js-plotly-plot')
+    const eq = g.data.find(t => t.name === 'Equilibria')
+    if (eq) {
+      const {xaxis:x, yaxis:y} = g._fullLayout
+      const i = eq.x.findIndex((px, i) =>
+        Math.hypot(x.d2p(px)-x.d2p(point[0]), y.d2p(eq.y[i])-y.d2p(point[1])) <= 10)
+      if (i >= 0) {
+        inspection.textContent = eq.text[i]
+        return
+      }
+    }
+    inspection.textContent = ''
     this.starts = [...(this.multiple ? this.starts : []), ...point]
   }
 }
@@ -349,6 +434,7 @@ const plotRect = () => chart.querySelector('.nsewdrag')?.getBoundingClientRect()
 // Plotly.react carries the old scaleanchor input ranges across figures.
 // Recompute them from the new limits instead of expanding the zoomed axes.
 this.$watch('figure', () => {
+  inspection.textContent = ''
   const layout = chart.querySelector('.js-plotly-plot')?._fullLayout
   if (!layout) return
   delete layout.xaxis._inputRange

@@ -1,12 +1,13 @@
 export BIFURCATIONS, Bifurcation, diagram!, diagram_bounds, set_diagram!, select_sweep!
 
-export diagram_field!, diagram_orbits!
+export diagram_field!, diagram_orbits!, branches!, diagram_slice!
 
 const BIFURCATIONS = [
     (name="Supercritical pitchfork", rhs="λ*x-x^3"),
     (name="Saddle-node", rhs="λ-x^2"),
     (name="Transcritical", rhs="λ*x-x^2"),
     (name="Subcritical pitchfork", rhs="λ*x+x^3"),
+    (name="Pitchfork with hysteresis", rhs="λ*x+x^3-x^5"),
     (name="Imperfect pitchfork", rhs="λ*x-x^3+a"),
 ]
 
@@ -24,6 +25,13 @@ struct ScalarOrbit
     duration::Float64
 end
 
+struct Branches
+    stable::Vector{Path}
+    unstable::Vector{Path}
+end
+
+const BranchSlot = Slot{DiagramKey,Branches}
+const SliceSlot = Slot{Tuple{DiagramKey,Float64},Diagram}
 const FieldSlot = Slot{Tuple{DiagramKey,Int},Vector{Path}}
 const OrbitSlot = Slot{Tuple{DiagramKey,Path},Vector{ScalarOrbit}}
 
@@ -37,6 +45,8 @@ mutable struct Bifurcation
     cache::Slot{DiagramKey,Diagram}
     field::FieldSlot
     orbits::OrbitSlot
+    branches::BranchSlot
+    slice::SliceSlot
 end
 
 function has_y(t)
@@ -68,7 +78,9 @@ function Bifurcation(rhs::String=first(BIFURCATIONS).rhs, previous=nothing)
     limits = isnothing(previous) ? (-2., 2.) : previous.xlimits
     cache = Slot{DiagramKey,Diagram}(nothing, Diagram(Point[], Point[], Point[], false))
     return Bifurcation(rhs, term, settings, sweep, limits, cache,
-                       FieldSlot(nothing, Path[]), OrbitSlot(nothing, ScalarOrbit[]))
+                       FieldSlot(nothing, Path[]), OrbitSlot(nothing, ScalarOrbit[]),
+                       BranchSlot(nothing, Branches(Path[],Path[])),
+                       SliceSlot(nothing, Diagram(Point[],Point[],Point[],false)))
 end
 
 function diagram_bounds(b)
@@ -156,11 +168,13 @@ function tangency(b, values, p, l, r, scale)
     return abs(scalar(b, values, p, x)) <= 1e-9 * scale ? x : nothing
 end
 
-function sample_diagram(b)
+const DIAGRAM_CELLS = 400
+
+function sample_diagram(b, slice=nothing)
     a, c, lo, hi = diagram_bounds(b)
     values = [p.value for p in b.settings]
-    n = 400
-    ps = range(a, c; length=n+1)
+    n = DIAGRAM_CELLS
+    ps = isnothing(slice) ? range(a, c; length=n+1) : range(slice, slice; length=1)
     xs = range(lo, hi; length=n+1)
     h = (hi-lo)*1e-5
     last_column = fill(NaN, n+1)
@@ -176,7 +190,7 @@ function sample_diagram(b)
                     # Do not fill identically zero regions with markers.
                     if (isfinite(below) && !iszero(below)) || (isfinite(left) && !iszero(left)) ||
                        (j < n+1 && !iszero(scalar(b, values, p, xs[j+1]))) ||
-                       (i < n+1 && !iszero(scalar(b, values, ps[i+1], x)))
+                       (i < length(ps) && !iszero(scalar(b, values, ps[i+1], x)))
                         classify!(paths, b, values, p, x, h)
                     end
                 else
@@ -328,3 +342,17 @@ function diagram_orbits!(b, seeds::Path)
     b.orbits.value = orbits
     return orbits
 end
+
+"""Compute the actual scalar equilibria at one parameter, independent of plot columns."""
+function diagram_slice!(b, p::Float64)
+    a, c, _, _ = diagram_bounds(b)
+    a <= p <= c || throw(ArgumentError("Slice outside parameter range."))
+    key = (diagram_key(b), p)
+    if b.slice.key != key
+        b.slice.value = sample_diagram(b, p)
+        b.slice.key = key
+    end
+    return b.slice.value
+end
+
+include("branches.jl")
