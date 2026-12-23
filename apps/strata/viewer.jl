@@ -34,6 +34,10 @@ Base.@kwdef mutable struct Viewer
     inputs::Vector{TextBuffer} = TextBuffer.(["-3", "3", "-4", "4"])
     density::Int = Portrait().density
     mode::Int32 = 1
+    direction::Int32 = 1
+    stable::Bool = false
+    unstable::Bool = false
+    manifold_status::String = ""
     bounds::NTuple{4,Float64} = Portrait().bounds
     seeds::Path = [Portrait().seed]
     trajectory::Bool = true
@@ -204,7 +208,7 @@ function portrait_controls!(ui, v, input!::F) where {F}
         v.final_time = requested_time
     end
     if v.failed && v.trajectory
-        ui_label!(ui, "Trajectory unavailable."; color=COLORS[3])
+        ui_label!(ui, "A trajectory direction failed."; color=COLORS[3])
     end
 end
 
@@ -233,6 +237,12 @@ function layer_controls!(ui, v)
         end_container!(ui)
     end
     orbit_controls!(ui, v)
+    ui_label!(ui, "Saddle manifolds")
+    v.stable = ui_toggle!(ui, widget_id("stable"), "Stable (solid)", v.stable)
+    v.unstable = ui_toggle!(ui, widget_id("unstable"), "Unstable (dashed)", v.unstable)
+    if (v.stable || v.unstable) && !isempty(v.manifold_status)
+        ui_label!(ui, v.manifold_status; size_px=14f0)
+    end
     cursor_label!(ui, v)
 end
 
@@ -244,6 +254,10 @@ function orbit_controls!(ui, v)
     if ui_button!(ui, widget_id("clear"), "Clear orbits"; height=32f0, variant=VARIANT_SECONDARY)
         empty!(v.seeds)
     end
+    ui_label!(ui, "Integration direction")
+    push_style!(ui; font_sm=13f0)
+    v.direction = ui_segmented!(ui, widget_id("direction"), TIME_DIRECTIONS, v.direction; height=32f0)
+    pop_style!(ui)
     start = isempty(v.seeds) ? "—" : string(round.(last(v.seeds); sigdigits=4))
     ui_label!(ui, "Start: $start")
 end
@@ -348,6 +362,22 @@ function draw_orbits!(list, series, seeds, bounds, px, py, v)
     end
 end
 
+function draw_manifolds!(list, v, p, px::F, py::G) where {F,G}
+    m = manifolds!(v.cache, p)
+    v.manifold_status = manifold_message(m)
+    colors = manifold_colors(v.style, v.style == 1)
+    for (i, paths) in enumerate((m.stable, m.unstable))
+        (i == 1 ? v.stable : v.unstable) || continue
+        color = rgba(colors[i]...)
+        for path in paths
+            draw_path!(list, path, p.bounds, px, py, color, 2.6f0; dashed=i == 2)
+            for (from, to) in arrow_steps(path, p.bounds, v.style == 1 ? 2 : v.arrow_count)
+                draw_direction!(list, from, to, px, py, color, v.style == 1 ? 12f0 : Float32(v.arrow_size))
+            end
+        end
+    end
+end
+
 function equilibrium_marker!(list, x, y, kind, palette, box)
     ink = rgba(palette.ink...)
     if kind == :uncertain
@@ -448,13 +478,13 @@ function portrait!(list, v, box, input, interactive, atlas)
             draw_branches!(list, ed, bounds, px, py, palette, box)
         end
         if ed.trajectory
-            orbits = diagram_orbits!(model, ed.seeds)
+            orbits = diagram_orbits!(model, ed.seeds, DIRECTIONS[ed.direction])
             draw_orbits!(list, diagram_series(orbits, ORBIT_COLORS), ed.seeds, bounds, px, py, v)
         end
         return
     end
     system = with_parameters(v.system, [param.value for param in v.settings])
-    p = Portrait(; system, final_time=v.final_time, bounds=v.bounds, density=v.density,
+    p = Portrait(; system, direction=DIRECTIONS[v.direction], final_time=v.final_time, bounds=v.bounds, density=v.density,
                  trajectory=v.trajectory, field=v.field, nullclines=v.nullclines, equal=v.equal)
     inspected = false
     if !classic && interactive && input.mouse_clicked
@@ -483,6 +513,7 @@ function portrait!(list, v, box, input, interactive, atlas)
                        dash_length=!classic && paths === layers.dy ? 3f0 : 8f0)
         end
     end
+    (v.stable || v.unstable) && draw_manifolds!(list, v, p, px, py)
     if v.trajectory
         series = visible_orbits(v.cache, v.seeds, ORBIT_COLORS)
         draw_orbits!(list, series, v.seeds, v.bounds, px, py, v)

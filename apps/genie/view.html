@@ -62,6 +62,12 @@
       <input id="diagram-density" type="range" min="5" max="41" step="1" v-model.number="diagram_density">
       <label><input type="checkbox" v-model="diagram_field"> Direction field</label>
       <label><input type="checkbox" v-model="diagram_trajectory"> <b style="color:var(--orbit,#3f48be)">Trajectory</b></label>
+      <h3><label for="diagram_direction">Integration direction</label></h3>
+      <select id="diagram_direction" v-model.number="diagram_direction">
+        <option :value="1">Forward</option>
+        <option :value="2">Backward</option>
+        <option :value="3">Both</option>
+      </select>
       <template v-if="plot_style!==1">
         <h3><output>{{arrow_count}}</output>Orbit arrows</h3>
         <input type="range" min="1" max="6" aria-label="Orbit arrows" v-model.number="arrow_count">
@@ -117,6 +123,12 @@
       <input id="density" type="range" min="5" max="41" step="1" v-model.number="density">
       <label><input type="checkbox" id="equal" v-model="equal"> Equal x and y units</label>
       <label><input id="trajectory" type="checkbox" v-model="trajectory"> <b style="color:var(--orbit,#3f48be)">Trajectory</b></label>
+      <h3><label for="time_direction">Integration direction</label></h3>
+      <select id="time_direction" v-model.number="time_direction">
+        <option :value="1">Forward</option>
+        <option :value="2">Backward</option>
+        <option :value="3">Both</option>
+      </select>
       <label><input id="field" type="checkbox" v-model="field"> Direction field</label>
       <label><input id="nullclines" type="checkbox" v-model="nullclines"> Nullclines
         <b style="color:var(--dx,#099384)">x′</b> / <b style="color:var(--dy,#dc762b)">y′</b></label>
@@ -133,6 +145,10 @@
           v-on:change="multiple = true"> Multiple trajectories</label>
       </div>
       <button class="clear" v-on:click="starts = []">Clear orbits</button>
+      <h3>Saddle manifolds</h3>
+      <label><input type="checkbox" v-model="show_stable"> <span class="stable">Stable (solid)</span></label>
+      <label><input type="checkbox" v-model="show_unstable"> <span class="unstable">Unstable (dashed)</span></label>
+      <div role="status">{{manifold_status}}</div>
       <p class="coordinates">Start: ({{starts.length ? starts.slice(-2).map(x => Number(x.toPrecision(4))).join(', ') : ' , '}})<br>Cursor: (<span id="cursor"> , </span>)</p>
       <div class="time">Final time<!--time--></div>
     </aside>

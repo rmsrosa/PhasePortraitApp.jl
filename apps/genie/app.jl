@@ -68,11 +68,26 @@ function saddle_shape((x,y), ink)
               path="M 0,-6 C -3.31,-6 -6,-3.31 -6,0 C -6,3.31 -3.31,6 0,6 Z")
 end
 
-function figure_for(s, p, seeds, cache, opts)
+function manifold_traces!(data, m, p, opts, visible, colors)
+    for (i, paths) in enumerate((m.stable, m.unstable))
+        visible[i] && !isempty(paths) || continue
+        color = css(colors[i])
+        name = i == 1 ? "Stable manifold" : "Unstable manifold"
+        dash = i == 1 ? "solid" : "dash"
+        push!(data, (; trace(paths, color, 2.6; dash)..., name))
+        for path in paths
+            count = opts.classic ? 2 : opts.count
+            push!(data, direction_trace(path, p.bounds, color, count, opts.size))
+        end
+    end
+end
+
+function figure_for(s, p, seeds, cache, opts, manifolds, visible, colors)
     markers = p.trajectory ? seeds : Point[]
     a,b,c,d = p.bounds
     data = Any[trace(s.field, opts.field, 1.1), trace(s.dx, opts.dx, 2; dash="dash"),
                trace(s.dy, opts.dy, 2; dash=opts.classic ? "dash" : "dot")]
+    isnothing(manifolds) || manifold_traces!(data, manifolds, p, opts, visible, colors)
     orbit_traces!(data, visible_orbits(cache, markers, opts.orbits), markers, p.bounds, opts)
     shapes = Any[]
     if opts.classic
@@ -150,6 +165,11 @@ end
     @in slice_fraction = 0.5
     @out slice_readout = ""
     @in diagram_mode = false
+    @in time_direction = 1
+    @in diagram_direction = 1
+    @in show_stable = false
+    @in show_unstable = false
+    @out manifold_status = ""
     @private scalar = Bifurcation()
     @in scalar_command = String[]
     @out scalar_examples = [e.name for e in BIFURCATIONS]
@@ -299,8 +319,9 @@ end
         end
     end
 
-    @onchange isready, diagram_mode, diagram_revision, scalar_inputs, diagram_starts, diagram_density, diagram_field, diagram_trajectory, plot_style, arrow_count, arrow_size, show_slice, slice_fraction begin
+    @onchange isready, diagram_mode, diagram_revision, scalar_inputs, diagram_starts, diagram_density, diagram_field, diagram_trajectory, plot_style, arrow_count, arrow_size, show_slice, slice_fraction, diagram_direction begin
         isready && diagram_mode || return
+        diagram_direction in eachindex(DIRECTIONS) || return
         plot_style in eachindex(PLOT_STYLES) && arrow_count in 1:6 && arrow_size in 8:18 || return
         opts = display_options(plot_style, arrow_count, arrow_size)
         length(scalar_inputs) == 4 + length(scalar.settings) || return
@@ -324,7 +345,7 @@ end
         arrows = diagram_field ? diagram_field!(scalar, diagram_density) : PhasePortraitApp.Path[]
         seeds = diagram_trajectory ? Point[(diagram_starts[i], diagram_starts[i+1])
                                            for i in 1:2:length(diagram_starts)] : Point[]
-        orbits = diagram_trajectory ? diagram_orbits!(scalar, seeds) : PhasePortraitApp.ScalarOrbit[]
+        orbits = diagram_trajectory ? diagram_orbits!(scalar, seeds, DIRECTIONS[diagram_direction]) : PhasePortraitApp.ScalarOrbit[]
         diagram_time = if isempty(orbits)
             ""
         elseif isfinite(last(orbits).duration)
@@ -338,8 +359,9 @@ end
         figure = diagram_figure(scalar, d, arrows, orbits, seeds, opts, slice)
     end
 
-    @onchange isready, diagram_mode, revision, time_input, axis_inputs, starts, density, trajectory, field, nullclines, equal, plot_style, arrow_count, arrow_size begin
+    @onchange isready, diagram_mode, revision, time_input, axis_inputs, starts, density, trajectory, field, nullclines, equal, plot_style, arrow_count, arrow_size, time_direction, show_stable, show_unstable begin
         isready && !diagram_mode || return
+        time_direction in eachindex(DIRECTIONS) || return
         plot_style in eachindex(PLOT_STYLES) && arrow_count in 1:6 && arrow_size in 8:18 || return
         opts = display_options(plot_style, arrow_count, arrow_size)
         if !iseven(length(starts)) || !all(isfinite, starts)
@@ -357,7 +379,7 @@ end
             duration = requested_time
         end
         state = Portrait(; system=with_parameters(system, amounts), final_time=duration, bounds=accepted, density,
-                         trajectory, field, nullclines, equal)
+                         direction=DIRECTIONS[time_direction], trajectory, field, nullclines, equal)
         paths = layers!(memo, state, seeds)
         message = if isnothing(limits)
             PhasePortraitApp.BOUNDS_MESSAGE
@@ -368,7 +390,10 @@ end
         else
             ""
         end
-        figure = figure_for(paths, state, seeds, memo, opts)
+        manifolds = show_stable || show_unstable ? manifolds!(memo, state) : nothing
+        manifold_status = isnothing(manifolds) ? "" : manifold_message(manifolds)
+        figure = figure_for(paths, state, seeds, memo, opts, manifolds, (show_stable, show_unstable),
+                            manifold_colors(plot_style, false))
     end
 end
 

@@ -52,7 +52,7 @@ function samples(b::Browser)
     if v.screen == 2
         ed = v.diagram
         ed.trajectory && !isempty(ed.seeds) || return Int32(0)
-        path = last(diagram_orbits!(ed.model, ed.seeds)).path
+        path = last(diagram_orbits!(ed.model, ed.seeds, DIRECTIONS[ed.direction])).path
     else
         paths = v.cache.orbit.value
         isempty(paths) && return Int32(0)
