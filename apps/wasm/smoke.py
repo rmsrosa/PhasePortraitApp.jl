@@ -15,6 +15,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from gesture_smoke import check_gestures
+from export_smoke import check_exports
 
 root = Path(__file__).resolve().parent
 with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
@@ -356,6 +357,9 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     idle()
     assert field_pixels() > 0
     rect = canvas.evaluate("c => c.plotRect")
+    page.mouse.click(rect["left"] + rect["width"]/2, rect["top"] + rect["height"]/2)
+    idle()
+    assert not read()  # Inspect the pitchfork without adding an orbit.
     page.mouse.click(rect["left"] + rect["width"]*0.75, rect["top"] + rect["height"]*0.4375)
     idle()
     up = read()
@@ -363,13 +367,13 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     assert up[1] < up[-1] and abs(up[-1]-0.94) < 0.01
     assert branch_at(up[0], 0.5, [159,164,255])
     scroll(1800)
-    page.mouse.click(170, 672)
+    page.mouse.click(170, 635)
     idle()
     assert abs(read()[1]-0.06) < 0.01 and read()[-2:] == up[:2]
-    page.mouse.click(280, 672)
+    page.mouse.click(280, 635)
     idle()
     assert abs(read()[1]-0.06) < 0.01 and read()[-2:] == up[-2:]
-    page.mouse.click(65, 672)
+    page.mouse.click(65, 635)
     idle()
     scroll(-2000)
     assert read() == up
@@ -454,6 +458,26 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     page.mouse.click(34, 500)  # Parameter slice at zero
     idle()
     assert branch_at(0, 1.03, [22, 22, 22])
+    page.mouse.click(170, 114)
+    page.wait_for_selector("#fields[hidden]", state="attached")
+    page.mouse.click(170, 369)
+    idle()
+    assert field("Scalar derivative").input_value().startswith("ρ*")
+    assert canvas.evaluate("c => c.bounds") == [0, 3, 0, 3]
+    scroll(2000)
+
+    def export_click(fmt):
+        page.mouse.click({"SVG": 125, "PNG": 194, "PDF": 263}[fmt], 758)
+        idle()
+
+    check_exports(page, export_click, "bifurcation-diagram")
+    scroll(-2000)
+    page.mouse.click(170, 114)
+    page.wait_for_selector("#fields[hidden]", state="attached")
+    page.mouse.click(170, 399)
+    idle()
+    assert field("Scalar derivative").input_value() == "λ*x^3-x"
+    assert canvas.evaluate("c => c.bounds") == [-2, 2, -6, 6]
     # Manifold layers remain independent of the orbit controls.
     page.mouse.click(90, 40)
     field("x derivative").wait_for()

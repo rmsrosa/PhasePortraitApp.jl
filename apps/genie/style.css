@@ -52,3 +52,4 @@ body { margin:0; background:#f2f6f9; color:#192e46; font:16px system-ui,sans-ser
 #studio[data-style="3"] { --orbit:#161616; --dx:#444; --dy:#666 }
 #studio:not([data-style="3"]) .stable { color:#235eb2 }
 #studio:not([data-style="3"]) .unstable { color:#b53d28 }
+#studio #exports { margin-left:auto }

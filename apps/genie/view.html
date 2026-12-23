@@ -10,6 +10,11 @@
       <option :value="3">Monochrome</option>
     </select>
     <small><!--version--></small>
+    <nav id="exports" aria-label="Export figure">
+      <button data-format="SVG">SVG</button>
+      <button data-format="PNG">PNG</button>
+      <button data-format="PDF" title="Print or save as PDF">PDF</button>
+    </nav>
   </header>
   <h1>{{diagram_mode ? scalar_title : title_text}}</h1>
   <section>

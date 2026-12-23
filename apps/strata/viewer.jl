@@ -45,6 +45,8 @@ Base.@kwdef mutable struct Viewer
     nullclines::Bool = true
     equal::Bool = true
     failed::Bool = false
+    export_format::Int = 0
+    export_message::String = ""
 end
 
 plot_bounds(v) = v.screen == 1 ? v.bounds : diagram_bounds(v.diagram.model)
@@ -168,6 +170,15 @@ function controls!(ui, v, input!::F = ui_text_input!; height=0f0) where {F}
         v.arrow_size = round(Int, ui_slider!(ui, widget_id("arrow_size"), "Arrow size",
             Float32(v.arrow_size), 8f0, 18f0; width=260f0, is_int=true))
     end
+    begin_hstack!(ui; height=32f0, gap=5f0)
+    ui_label!(ui, "Export")
+    for (i, format) in enumerate(("SVG", "PNG", "PDF"))
+        if ui_button!(ui, widget_id("export" * format), format; height=30f0, min_w=64f0, fixed_w=64f0)
+            v.export_format = i
+        end
+    end
+    end_container!(ui)
+    isempty(v.export_message) || ui_label!(ui, v.export_message; size_px=13f0)
     end_scroll!(ui)
     end_container!(ui)
 end
@@ -429,6 +440,52 @@ function inspect!(list, eq, box, px, py, atlas)
     end
 end
 
+# Mark the limiting parameter of the compactified example, never a spurious
+# finite intersection at the origin.
+function infinity_guide!(list, model, bounds, px, py, ink, atlas)
+    p = infinity_parameter(model)
+    isnothing(p) && return
+    a,b,c,d = bounds
+    a <= p <= b || return
+    draw_path!(list, [(p,c),(p,d)], bounds, px, py, ink, 1.5f0; dashed=true)
+    left = min(px(p)+8f0, px(b)-152f0)
+    draw_sdf_text!(list, atlas, left, py(d)+8f0, "From infinity at λ = 0", 14f0, ink)
+end
+
+function critical_markers!(list, ed, box, px, py, palette, classic, input, interactive, atlas)
+    events = critical_points!(ed.model)
+    clicked = interactive && input.mouse_clicked
+    clicked && (ed.inspected = (NaN,NaN))
+    hit = false
+    ink = classic ? BRANCH_COLORS[3] : rgba(palette.ink...)
+    for event in events
+        p,x = event.point
+        u,v = px(p),py(x)
+        left = u+35f0 > box.x+box.w ? u-32f0 : u+9f0
+        top = v-23f0 < box.y ? v+7f0 : v-23f0
+        if clicked && (hypot(u-input.mouse_x,v-input.mouse_y) <= 10 ||
+                       (left <= input.mouse_x <= left+24 && top <= input.mouse_y <= top+18))
+            hit = true
+            ed.inspected = event.point
+        end
+        if classic
+            draw!(list, Circle(u,v,6f0), Fill(ink))
+        else
+            equilibrium_marker!(list, u, v, semistable(event) ? :saddle : :uncertain, palette, box)
+        end
+        draw_sdf_text!(list, atlas, left, top, critical_code(event.kind), 15f0, ink)
+    end
+    if list isa DrawList
+        for event in events
+            event.point == ed.inspected || continue
+            draw!(list, Rect(box.x,box.y,box.w,30f0), Fill(rgba(29,44,58)))
+            draw_sdf_text!(list, atlas, box.x+8f0, box.y+6f0, critical_label(event),
+                           15f0, rgba(255,255,255))
+        end
+    end
+    return hit
+end
+
 function portrait!(list, v, box, input, interactive, atlas)
     a,b,c,d = plot_bounds(v)
     box.w > 0 && box.h > 0 || return
@@ -438,7 +495,7 @@ function portrait!(list, v, box, input, interactive, atlas)
     palette = plot_colors(v.style)
     field_color = classic ? COLORS[1] : rgba(palette.field...)
     draw!(list, box, Fill(classic ? rgba(16,30,48) : rgba(palette.paper...)))
-    ink = rgba(180,198,218)
+    ink = list isa DrawList || classic ? rgba(180,198,218) : rgba(palette.ink...)
     grid = Stroke(classic ? rgba(44,64,85) : rgba(221,225,224), 1f0)
     label(x,y,t) = draw_sdf_text!(list, atlas, x, y, t, 14f0, ink)
     for x in range(a,b; length=5)
@@ -461,7 +518,7 @@ function portrait!(list, v, box, input, interactive, atlas)
     if v.screen == 2
         ed = v.diagram
         bounds = diagram_bounds(model)
-        select_seed!(ed, box, bounds, input, interactive)
+        infinity_guide!(list, model, bounds, px, py, classic ? BRANCH_COLORS[3] : rgba(palette.ink...), atlas)
         if ed.field
             for path in diagram_field!(model, ed.density)
                 draw_path!(list, path, bounds, px, py, field_color, 1f0)
@@ -477,6 +534,8 @@ function portrait!(list, v, box, input, interactive, atlas)
         else
             draw_branches!(list, ed, bounds, px, py, palette, box)
         end
+        hit = critical_markers!(list, ed, box, px, py, palette, classic, input, interactive, atlas)
+        hit || select_seed!(ed, box, bounds, input, interactive)
         if ed.trajectory
             orbits = diagram_orbits!(model, ed.seeds, DIRECTIONS[ed.direction])
             draw_orbits!(list, diagram_series(orbits, ORBIT_COLORS), ed.seeds, bounds, px, py, v)
@@ -527,7 +586,7 @@ function portrait!(list, v, box, input, interactive, atlas)
         end
         for eq in info
             x, y = eq.point
-            if eq.point == v.inspected && a <= x <= b && c <= y <= d
+            if list isa DrawList && eq.point == v.inspected && a <= x <= b && c <= y <= d
                 inspect!(list, eq, box, px, py, atlas)
             end
         end
@@ -558,4 +617,12 @@ function render!(list, v, ui, width, height, metrics; panel! = controls!)
     end
     end_canvas!(ui, list)
     end_overlays!(ui, list)
+end
+
+# Reuse the exact layer renderer without UI chrome, inspection popups or input.
+function draw_figure!(list, v)
+    paper = v.style == 1 ? rgba(16,30,48) : rgba(plot_colors(v.style).paper...)
+    page = Rect(0f0,0f0,800f0,800f0)
+    draw!(list, page, Fill(paper))
+    portrait!(list, v, viewport(page,v), nothing, false, nothing)
 end

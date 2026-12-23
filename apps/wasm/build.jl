@@ -16,6 +16,7 @@ struct Browser
 end
 
 include("editor.jl")
+include("figure.jl")
 
 reserve(n::Int32) = WasmTarget.linear_mem_ensure!(n)
 function start(n::Int32)
@@ -33,6 +34,7 @@ function frame(b::Browser, x::Float32, y::Float32, flags::Int32, wheel::Float32,
     panel!(ui, v) = browser_controls!(ui, v, panel_height)
     render!(b.list, b.viewer, b.ui, 1100f0, 800f0, AppMetrics(); panel!)
     publish_fields(b)
+    publish_figure(b.viewer)
     clear!(b.fb, b.ui.theme.bg)
     execute!(b.fb, b.list, b.ui.atlas)
     reserve(Int32(4length(b.fb.pixels)))
@@ -98,4 +100,5 @@ for file in ("index.html", "host.js", "worker.js")
     cp(joinpath(@__DIR__, file), joinpath(OUT, file); force=true)
 end
 cp(joinpath(@__DIR__, "../gestures.js"), joinpath(OUT, "gestures.js"); force=true)
+cp(joinpath(@__DIR__, "../export.js"), joinpath(OUT, "export.js"); force=true)
 end

@@ -7,6 +7,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from gesture_smoke import check_gestures
+from export_smoke import check_exports
 
 
 with sync_playwright() as playwright:
@@ -178,6 +179,10 @@ with sync_playwright() as playwright:
     def start(p, x):
         plot.click(position={"x": (p+2)*rect["width"]/4, "y": (2-x)*rect["height"]/4})
 
+    check("g.layout.annotations[0].text === 'PF'")
+    start(0, 0)
+    page.locator("#inspection").filter(has_text="Supercritical pitchfork").wait_for()
+    check("!g.data.some(t => t.name === 'Start')")
     start(1, 0.25)
     check("g.data[4]?.name === 'Orbit' && g.data[4].x.slice(0,-1).every(p => Math.abs(p-1)<0.02)")
     check("g.data[4].y.at(-2) > 0.91 && g.data[4].y.at(-2) < 0.97")
@@ -258,6 +263,13 @@ with sync_playwright() as playwright:
     panel.get_by_label("Slice position").fill("0.475")
     check("g.data.some(t => t.name === 'stable' && t.x.length === 3)")
     check("g.data.some(t => t.name === 'unstable' && t.x.length === 2)")
+    check("g.layout.annotations.length === 3")
+    page.get_by_label("Bifurcation examples").select_option(label="Quorum sensing")
+    check("g.layout.xaxis.title.text === 'ρ' && g.layout.annotations.length === 2")
+    check("g.layout.annotations.every(a => a.text === 'SN')")
+    check_exports(page, lambda fmt: page.locator(f'[data-format="{fmt}"]').click(), "bifurcation-diagram")
+    page.get_by_label("Bifurcation examples").select_option(label="Bifurcation from infinity")
+    check("g.layout.annotations[0]?.text.includes('infinity')")
     style.select_option(label="Monochrome")
     check("g.data.some(t => t.name === 'Stable' && t.line?.color === 'rgb(22,22,22)')")
     style.select_option(label="Classic")

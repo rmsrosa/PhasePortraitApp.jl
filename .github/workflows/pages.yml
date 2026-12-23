@@ -11,6 +11,8 @@ on:
       - apps/presentation.jl
       - apps/navigation.jl
       - apps/gestures.js
+      - apps/export.js
+      - apps/export_smoke.py
       - apps/gesture_smoke.py
       - apps/strata/viewer.jl
       - apps/strata/bifurcation.jl
