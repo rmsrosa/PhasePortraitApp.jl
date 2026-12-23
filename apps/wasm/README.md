@@ -28,6 +28,11 @@ to change its value.
 You can edit each parameter range, both axes and the final integration time
 or use the adjacent arrows to step by one. See the [equation syntax](../../README.md#equation-syntax).
 
+Choose **Quorum sensing** or **Bifurcation from infinity** from the
+scalar examples. Tap a labeled bifurcation to see its coordinates.
+Use [figure export](../../README.md#exporting-a-figure) at the bottom
+of the controls to download SVG or PNG or print the plot to PDF.
+
 ## Local build
 
 This is a separate Julia **build** environment. It follows the

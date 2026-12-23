@@ -320,6 +320,9 @@ end
         else
             return
         end
+        # Clearing starts triggers a synchronous redraw. Install the new
+        # limits first so the previous example cannot overwrite them.
+        scalar_inputs = diagram_fields(scalar)
         if action != "apply" || scalar.rhs != previous_rhs
             diagram_starts = Float64[]
         end
@@ -327,7 +330,6 @@ end
         scalar_rhs = scalar.rhs
         scalar_names = [p.name for p in scalar.settings]
         sweep_index = scalar.sweep
-        scalar_inputs = diagram_fields(scalar)
         diagram_revision += 1
     end
 
@@ -449,7 +451,7 @@ params.addEventListener('click', e => {
 })
 const chart = document.querySelector('#chart')
 const cursor = document.querySelector('#cursor')
-document.querySelector('#exports').addEventListener('click', async e => {
+document.querySelector('#figure-actions').addEventListener('click', async e => {
   const format = e.target.dataset.format
   if (!format) return
   const graph = chart.querySelector('.js-plotly-plot')
