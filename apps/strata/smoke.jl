@@ -374,6 +374,41 @@ function smoke()
     viewer.style = 3
     @assert frame!() != colored && branches!(ed.model) === paths
     println("Strogatz, monochrome, equilibrium inspection and parameter slice passed")
+    choose_view(0.25f0)
+    viewer.style = 1
+    load_example!(viewer, EXAMPLES[5])
+    viewer.selection = 6
+    viewer.time_input = TextBuffer("1")
+    viewer.trajectory = true
+    viewer.seeds = Point[(0.25,0.25)]
+    frame!()
+    scroll_controls(-20f0)
+    click_widget("direction")
+    @assert viewer.direction == 2
+    path = only(viewer.cache.orbit.value)
+    @assert last(path) == only(viewer.seeds)
+    @assert isapprox(first(path)[2], 0.25exp(1); rtol=1e-6)
+    r = widget_rect(ui, widget_id("direction"))
+    input.mouse_x = r.x + r.w * 0.85f0
+    input.mouse_y = r.y + r.h/2
+    input.mouse_clicked = true
+    frame!()
+    input.mouse_clicked = false
+    bare = frame!()
+    @assert viewer.direction == 3 && length(viewer.cache.orbit.value) == 2
+    click_widget("stable")
+    stable = frame!()
+    @assert viewer.stable && !viewer.unstable && stable != bare
+    paths = viewer.cache.manifolds.value
+    @assert length(paths.stable) == length(paths.unstable) == 2
+    click_widget("unstable")
+    @assert viewer.unstable && frame!() != stable
+    @assert paths === viewer.cache.manifolds.value
+    click_widget("clear")
+    @assert isempty(viewer.seeds) && paths === viewer.cache.manifolds.value
+    choose_view(0.75f0)
+    @assert ed.direction == 1
+    println("Backward and two-sided trajectories and saddle manifold controls passed")
     println("Strata CPU rendering, selection, visibility and bounds passed")
     return initial
 end

@@ -149,7 +149,7 @@ two unstable equilibria.
    symmetry. Switch to a to sweep it at fixed λ. Each parameter retains
    its own sweep interval and fixed value.
 
-Click or tap the diagram to start a forward orbit at the selected
+Click or tap the diagram to start an orbit at the selected
 parameter and x. The parameter stays fixed, so both the field and the
 orbit arrows point vertically. For the supercritical pitchfork, try
 (1, 0.25) and (1, 1.75) to approach x = 1 from opposite sides.
@@ -165,6 +165,43 @@ instability. **Inconclusive linearization** marks a flat, poorly resolved
 or otherwise ambiguous slope. These points can include bifurcations but
 do not establish that one occurs. Nonlinear stability can require
 additional analysis.
+
+## Integration direction
+
+Scroll to **Integration direction** in either view. **Forward** is the
+default. **Backward** shows the history leading to the selected point.
+**Both** follows the orbit on each side of the point. Arrowheads always
+point in the direction of increasing time. Each view remembers its own
+setting.
+
+In a phase portrait, **Final time** is a positive duration for each
+selected direction. With a value of 5, **Both** integrates from 0 to −5
+and from 0 to 5. If one solve fails, the other curve remains visible.
+On a bifurcation diagram, each direction stops at the edge or just short
+of the nearest equilibrium or barrier. **Estimated time** covers the
+selected segment, including both parts when **Both** is active.
+
+## Saddle manifolds
+
+In **Phase portrait**, load **Linear saddle** and enable both layers under
+**Saddle manifolds**. The solid stable branches follow the y-axis toward
+the saddle. The dashed unstable branches follow the x-axis away from it.
+Try **Duffing oscillator** to see the unstable branches spiral toward
+the two sinks. The toggles work independently of trajectories, and
+**Clear orbits** leaves the manifolds visible.
+
+The engine traces both sides of each real saddle eigendirection.
+It starts close to the saddle, then uses adaptive Tsit5 backward on stable
+branches and forward on unstable branches. The trace ends on leaving the
+viewport or after 24 times the reciprocal of the absolute eigenvalue.
+Changing the viewport recomputes the branches. Adjusting orbit duration,
+visibility, direction or starting points reuses the cached branches.
+
+These are finite numerical approximations. Near tangencies, very weak
+saddles or connecting orbits, small errors can grow along a branch. A
+warning indicates incomplete tracing if a solve fails or the work budget
+is reached. A plotted connection alone cannot establish a heteroclinic
+or homoclinic orbit.
 
 ## Navigating the plot
 
@@ -207,7 +244,7 @@ SDL2 at startup on macOS. If the driver does not send contacts, use
   curves use matching colors from a repeating five-color palette.
 - Type values directly or use the up/down arrows to change a limit or the
   final time by one unit. Set **Final time** to a finite, positive number to
-  integrate from zero to that time (default 24). Incomplete or invalid edits
+  set the duration in each direction (default 24). Incomplete or invalid edits
   keep the last valid time.
 - Set limits for each slider. Narrowing a range clamps its value to the
   nearest endpoint if needed. For Van der Pol, λ starts at 1 in [0, 5]. At zero the trajectories are circles in equal units.
@@ -230,7 +267,7 @@ SDL2 at startup on macOS. If the driver does not send contacts, use
 per-viewer cache for the current selection. The OrdinaryDiffEqTsit5 solver integrates with
 adaptive steps and samples the solution at evenly spaced times
 including the endpoint. The target spacing is 0.02 time units, with at most
-6,001 plotted points to keep long integrations responsive. The field
+6,001 plotted points per direction to keep long integrations responsive. The field
 uses unit directions scaled to the viewport and skips equilibria. Contour.jl
 extracts the zero levels of both velocity components on a 202 × 202 grid.
 The Van der Pol fixed point is known exactly. For other systems the engine
