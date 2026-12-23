@@ -98,6 +98,7 @@ function oscillator!(du, u, budget, t)
 end
 
 include("equilibria.jl")
+include("stability.jl")
 
 function integrate(p, seed)
     budget = SolveBudget(p.system, 0, 0)
@@ -170,11 +171,13 @@ struct Cache
     field::Slot{Tuple{ModelKey,Bounds,Int},Vector{Path}}
     curves::Slot{Tuple{ModelKey,Bounds},NTuple{2,Vector{Path}}}
     roots::Slot{Tuple{ModelKey,Bounds},Path}
+    analysis::Slot{Tuple{ModelKey,Bounds},Vector{Linearization}}
     Cache() = new(Slot{Tuple{ModelKey,Float64,Path},Vector{Path}}(nothing, Path[]),
                   Dict{Point,Vector{Path}}(),
                   Slot{Tuple{ModelKey,Bounds,Int},Vector{Path}}(nothing, Path[]),
                   Slot{Tuple{ModelKey,Bounds},NTuple{2,Vector{Path}}}(nothing, (Path[],Path[])),
-                  Slot{Tuple{ModelKey,Bounds},Path}(nothing, Point[]))
+                  Slot{Tuple{ModelKey,Bounds},Path}(nothing, Point[]),
+                  Slot{Tuple{ModelKey,Bounds},Vector{Linearization}}(nothing, Linearization[]))
 end
 
 function cached!(slot, key, compute, p)

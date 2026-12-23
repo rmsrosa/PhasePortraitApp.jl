@@ -1,9 +1,14 @@
-<main id="studio">
+<main id="studio" :data-style="plot_style">
   <header>
     <nav aria-label="Analysis">
       <button :aria-pressed="!diagram_mode" v-on:click="diagram_mode = false">Phase portrait</button>
       <button :aria-pressed="diagram_mode" v-on:click="diagram_mode = true">Bifurcation diagram</button>
     </nav>
+    <select v-model.number="plot_style" aria-label="Plot style">
+      <option :value="1">Classic</option>
+      <option :value="2">Strogatz</option>
+      <option :value="3">Monochrome</option>
+    </select>
     <small><!--version--></small>
   </header>
   <h1>{{diagram_mode ? scalar_title : title_text}}</h1>
@@ -38,13 +43,31 @@
       </template>
       <div role="alert">{{diagram_message}}</div>
       <h3>Equilibria</h3>
-      <div style="color:#087961">● Stable</div>
-      <div style="color:#cc452c">● Unstable</div>
-      <div style="color:#7851aa">● Inconclusive linearization</div>
+      <template v-if="plot_style===1">
+        <div style="color:#087961">● Stable</div>
+        <div style="color:#cc452c">● Unstable</div>
+        <div style="color:#7851aa">● Inconclusive linearization</div>
+      </template>
+      <template v-else>
+        <div>Solid stable · Dashed unstable</div>
+        <div>◆ Inconclusive linearization</div>
+        <label><input type="checkbox" v-model="show_slice"> Parameter slice</label>
+        <div v-if="show_slice">
+          <output>{{slice_readout}}</output>{{scalar_names[sweep_index-1]}}
+          <input type="range" min="0" max="1" step="0.001" aria-label="Slice position" v-model.number="slice_fraction">
+          <div>● Stable · ○ Unstable</div>
+        </div>
+      </template>
       <h3><output>{{diagram_density}} × {{diagram_density}}</output><label for="diagram-density">Grid density</label></h3>
       <input id="diagram-density" type="range" min="5" max="41" step="1" v-model.number="diagram_density">
       <label><input type="checkbox" v-model="diagram_field"> Direction field</label>
-      <label><input type="checkbox" v-model="diagram_trajectory"> <b style="color:#3f48be">Trajectory</b></label>
+      <label><input type="checkbox" v-model="diagram_trajectory"> <b style="color:var(--orbit,#3f48be)">Trajectory</b></label>
+      <template v-if="plot_style!==1">
+        <h3><output>{{arrow_count}}</output>Orbit arrows</h3>
+        <input type="range" min="1" max="6" aria-label="Orbit arrows" v-model.number="arrow_count">
+        <h3><output>{{arrow_size}}</output>Arrow size</h3>
+        <input type="range" min="8" max="18" aria-label="Arrow size" v-model.number="arrow_size">
+      </template>
       <div class="mode">
         <label><input type="radio" name="diagram-mode" :checked="!diagram_multiple"
           v-on:change="diagram_multiple = false; diagram_starts = diagram_starts.slice(-2)"> Single trajectory</label>
@@ -93,10 +116,16 @@
       <h3><output>{{density}} × {{density}}</output><label for="density">Grid density</label></h3>
       <input id="density" type="range" min="5" max="41" step="1" v-model.number="density">
       <label><input type="checkbox" id="equal" v-model="equal"> Equal x and y units</label>
-      <label><input id="trajectory" type="checkbox" v-model="trajectory"> <b style="color:#3f48be">Trajectory</b></label>
+      <label><input id="trajectory" type="checkbox" v-model="trajectory"> <b style="color:var(--orbit,#3f48be)">Trajectory</b></label>
       <label><input id="field" type="checkbox" v-model="field"> Direction field</label>
       <label><input id="nullclines" type="checkbox" v-model="nullclines"> Nullclines
-        <b style="color:#099384">x′</b> / <b style="color:#dc762b">y′</b></label>
+        <b style="color:var(--dx,#099384)">x′</b> / <b style="color:var(--dy,#dc762b)">y′</b></label>
+      <template v-if="plot_style!==1">
+        <h3><output>{{arrow_count}}</output>Orbit arrows</h3>
+        <input type="range" min="1" max="6" aria-label="Orbit arrows" v-model.number="arrow_count">
+        <h3><output>{{arrow_size}}</output>Arrow size</h3>
+        <input type="range" min="8" max="18" aria-label="Arrow size" v-model.number="arrow_size">
+      </template>
       <div class="mode">
         <label><input type="radio" name="mode" :checked="!multiple"
           v-on:change="multiple = false; starts = starts.slice(-2)"> Single trajectory</label>
@@ -109,8 +138,10 @@
     </aside>
     <article>
       <div id="chart"><!--chart--></div>
-      <footer><span v-if="diagram_mode">Click to start an orbit · {{diagram_starts.length / 2}} selected · Hover for coordinates</span>
-        <span v-else>Click to set a starting point · {{starts.length / 2}} selected · <b style="color:#bd315a">◆ Fixed point</b></span>
+      <footer>
+        <div id="inspection" role="status"></div><span v-if="diagram_mode">Click to start an orbit · {{diagram_starts.length / 2}} selected · Hover for coordinates</span>
+        <span v-else>Click to set a starting point · {{starts.length / 2}} selected · <b v-if="plot_style===1" style="color:#bd315a">◆ Fixed point</b>
+          <span v-else>Tap an equilibrium to inspect it<br>● Sink · ○ Source · ◐ Saddle · ◆ Unresolved</span></span>
         <div class="zoom-hint">{{!diagram_mode && equal ? 'Turn off Equal x and y units for directional zoom' : 'Hold X or Y while pinching · Option/Alt + scroll to zoom by direction'}}</div>
       </footer>
     </article>

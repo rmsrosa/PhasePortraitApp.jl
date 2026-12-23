@@ -86,10 +86,10 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
 
     def select_example(index, defaults):
         scroll(-2000)
-        page.mouse.click(170, 80)
+        page.mouse.click(170, 114)
         page.wait_for_selector("#fields[hidden]", state="attached")
-        # The first row is Custom system, followed by the five examples.
-        page.mouse.click(170, 125 + 30 * index)
+        # The first row is Custom system, followed by the examples.
+        page.mouse.click(170, 159 + 30 * index)
         page.wait_for_selector(f'canvas[data-example="{index}"][data-idle="true"]')
         assert parameters() == defaults, (index, parameters())
 
@@ -121,7 +121,7 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     page.wait_for_function("document.querySelector('#portrait canvas').samples[0] !== 2")
     record()
     assert image != canvas.screenshot()
-    page.mouse.click(170, 245)
+    page.mouse.click(170, 279)
     page.wait_for_function("document.querySelector('#portrait canvas').parameters[0] !== 1")
     record()
     solves = canvas.evaluate("c => c.measurements.filter(m => m.clockReads)")
@@ -137,7 +137,7 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     # leave the other values (including the Float64 default 0.3) intact.
     for i, x in enumerate((224, 184, 184)):
         before = parameters()
-        page.mouse.click(x, 245 + 108.5*i)
+        page.mouse.click(x, 279 + 108.5*i)
         page.wait_for_selector('canvas[data-idle="true"]')
         after = parameters()
         assert [a != b for a, b in zip(after, before, strict=True)] == [j == i for j in range(3)]
@@ -171,7 +171,7 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     edit("y derivative", "sqrt(")
     assert read() == cases[-1][1]
     field("y derivative").fill("-κ*x")
-    page.mouse.click(160, 195)  # Apply equations
+    page.mouse.click(160, 229)  # Apply equations
     idle()
     record()
 
@@ -208,13 +208,13 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     record(duration=1)
 
     # Multiple starting points survive a system switch.
-    page.mouse.click(34, 697)
+    page.mouse.click(34, 731)
     page.mouse.click(680, 420)
     page.wait_for_function("document.querySelector('#portrait canvas').dataset.orbits === '2'")
     select_example(3, [1, 1, 0.3])
     assert canvas.get_attribute("data-orbits") == "2"
     select_example(1, [1])
-    page.mouse.click(150, 730)
+    page.mouse.click(150, 764)
     page.wait_for_function("document.querySelector('#portrait canvas').dataset.orbits === '0'")
     assert not read()
     # Inspect the drawing itself, away from the label in the side panel.
@@ -228,7 +228,7 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
         }""")
 
     assert field_pixels() > 0
-    page.mouse.click(34, 575)
+    page.mouse.click(34, 609)
     page.wait_for_selector('canvas[data-idle="true"]')
     assert field_pixels() == 0
 
@@ -262,7 +262,7 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     box = field("x derivative")
     rect = box.bounding_box()
     assert abs(rect["x"] - panel["x"] - 69 * panel["width"]/360) < 1
-    assert abs(rect["y"] - panel["y"] - 107 * panel["width"]/360) < 1
+    assert abs(rect["y"] - panel["y"] - 141 * panel["width"]/360) < 1
     # Playwright's portable touchscreen API supports taps only. Chromium
     # also accepts a swipe starting over an HTML field above the canvas.
     if browser.browser_type.name == "chromium":
@@ -300,7 +300,7 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     def disable_equal():
         resize(1100, 800)
         scroll(-2000)
-        page.mouse.click(34, 505)  # Equal x and y units
+        page.mouse.click(34, 539)  # Equal x and y units
         idle()
         resize(390, 844)
 
@@ -336,10 +336,10 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     assert branch_at(1, 0, unstable) and branch_at(-1, 0, stable)
     assert branch_at(0, 0, [254,214,105])
     assert field_pixels() > 0
-    page.mouse.click(34, 550)
+    page.mouse.click(34, 584)
     idle()
     assert field_pixels() == 0
-    page.mouse.click(34, 550)
+    page.mouse.click(34, 584)
     idle()
     assert field_pixels() > 0
     rect = canvas.evaluate("c => c.plotRect")
@@ -355,29 +355,29 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     assert canvas.get_attribute("data-orbits") == "2"
     assert down[1] > down[-1] and abs(down[-1]-0.06) < 0.01
     assert branch_at(down[0], 1, [189,222,96])
-    page.mouse.click(34, 585)
+    page.mouse.click(34, 619)
     idle()
     assert not read()
-    page.mouse.click(34, 585)
+    page.mouse.click(34, 619)
     idle()
     assert read() == down
-    page.mouse.click(34, 614)
+    page.mouse.click(34, 648)
     idle()
     assert canvas.get_attribute("data-orbits") == "1" and read() == down
-    page.mouse.click(145, 678)
+    page.mouse.click(145, 712)
     idle()
     assert not read()
-    page.mouse.click(170, 80)
+    page.mouse.click(170, 114)
     page.wait_for_selector("#fields[hidden]", state="attached")
-    page.mouse.click(170, 185)
+    page.mouse.click(170, 219)
     idle()
     assert field("Scalar derivative").input_value() == "λ-x^2"
     assert branch_at(1, -1, unstable)
     edit("Scalar derivative", "a*x-b")
     field("Fixed b").wait_for()
-    page.mouse.click(165, 225)
+    page.mouse.click(165, 259)
     page.wait_for_selector("#fields[hidden]", state="attached")
-    page.mouse.click(165, 295)
+    page.mouse.click(165, 329)
     idle()
     edit("Fixed a", "-2")
     edit("b minimum", "-5")
@@ -398,6 +398,38 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     idle()
     assert canvas.evaluate("c => c.bounds") == old_bounds
     assert read() == cached
+    # Inspect a saddle without replacing the current orbit.
+    resize(1100, 800)
+    select_example(6, [])
+    for axis in ("x", "y"):
+        edit(axis + " minimum", "-2")
+        edit(axis + " maximum", "2")
+    page.mouse.click(180, 77)  # Strogatz
+    idle()
+    ink = [31, 48, 53]
+    assert branch_at(1, 0, ink) and branch_at(0, 0, ink)
+    orbit = read()
+    rect = canvas.evaluate("c => c.plotRect")
+    page.touchscreen.tap(rect["left"] + rect["width"]/2, rect["top"] + rect["height"]/2)
+    idle()
+    assert read() == orbit
+    page.mouse.click(290, 77)  # Monochrome
+    idle()
+    assert branch_at(1, 0, [22, 22, 22])
+    page.mouse.click(260, 40)
+    field("Scalar derivative").wait_for()
+    idle()
+    page.mouse.click(170, 114)
+    page.wait_for_selector("#fields[hidden]", state="attached")
+    page.mouse.click(170, 309)
+    idle()
+    assert field("Scalar derivative").input_value() == "λ*x+x^3-x^5"
+    assert branch_at(1, 1.272, [22, 22, 22])
+    # Just above the solid branch, only the filled slice marker has ink.
+    assert not branch_at(0, 1.03, [22, 22, 22])
+    page.mouse.click(34, 500)  # Parameter slice at zero
+    idle()
+    assert branch_at(0, 1.03, [22, 22, 22])
     assert not errors, errors
     browser.close()
 

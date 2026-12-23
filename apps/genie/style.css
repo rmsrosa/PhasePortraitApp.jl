@@ -44,3 +44,9 @@ body { margin:0; background:#f2f6f9; color:#192e46; font:16px system-ui,sans-ser
                          border:1px solid #cdd8e0; border-radius:6px }
 #diagram .pairs { margin:12px 0 }
 #diagram [role=alert] { color:#ac3923 }
+#studio header select { width:auto }
+#studio article { position:relative }
+#inspection:not(:empty) { position:absolute; inset:6px 14px auto; padding:6px; border-radius:6px;
+                          color:white; background:#1f3035; pointer-events:none; z-index:2 }
+#studio[data-style="2"] { --orbit:#157b71; --dx:#745c99; --dy:#b77334 }
+#studio[data-style="3"] { --orbit:#161616; --dx:#444; --dy:#666 }

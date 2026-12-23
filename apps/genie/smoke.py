@@ -11,11 +11,16 @@ from gesture_smoke import check_gestures
 
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=os.getenv("CHROMIUM"))
-    page = browser.new_page(has_touch=True)
-    page.set_default_timeout(120_000)
     errors = []
-    page.on("pageerror", lambda error: errors.append(str(error)))
-    page.goto("http://127.0.0.1:" + os.getenv("PORT", "3000"))
+
+    def open_app():
+        page = browser.new_page(has_touch=True)
+        page.set_default_timeout(120_000)
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto("http://127.0.0.1:" + os.getenv("PORT", "3000"))
+        return page
+
+    page = open_app()
 
     def check(condition):
         page.wait_for_function(
@@ -222,6 +227,34 @@ with sync_playwright() as playwright:
     check("g.data.at(-2).name === 'Start'")
     assert plot.evaluate("el => el.closest('.js-plotly-plot').layout.xaxis.range") == previous
     assert plot.evaluate("el => el.closest('.js-plotly-plot').data.at(-2).x") == seed
+    # Use the original viewport to check fixed-size markers and slice positions.
+    page.close()
+    page = open_app()
+    plot = page.locator(".nsewdrag")
+    panel = page.locator("#diagram")
+    check("g.data.length === 7 && g.layout.yaxis.scaleanchor === 'x'")
+    style = page.get_by_label("Plot style")
+    style.select_option(label="Strogatz")
+    check("g.data.at(-1).name === 'Equilibria' && g.data.at(-1).text[0].includes('Unstable focus')")
+    page.get_by_label("Arrow size").fill("17")
+    check("g.data[4].marker.size.includes(17)")
+    page.select_option("#examples", "6")
+    check("g.data.at(-1).x.length === 9 && g.layout.shapes.length === 5")
+    plot.click()
+    page.locator("#inspection").filter(has_text="Saddle").wait_for()
+    assert "Eigenvalues" in page.locator("#inspection").inner_text()
+    assert plot.evaluate("el => el.closest('.js-plotly-plot').data.at(-2).x") == [2]
+    page.get_by_role("button", name="Bifurcation diagram").click()
+    check("g.data.some(t => t.name === 'Unstable' && t.line?.dash === 'dash')")
+    page.get_by_label("Bifurcation examples").select_option("5")
+    panel.get_by_label("Parameter slice").check()
+    panel.get_by_label("Slice position").fill("0.475")
+    check("g.data.some(t => t.name === 'stable' && t.x.length === 3)")
+    check("g.data.some(t => t.name === 'unstable' && t.x.length === 2)")
+    style.select_option(label="Monochrome")
+    check("g.data.some(t => t.name === 'Stable' && t.line?.color === 'rgb(22,22,22)')")
+    style.select_option(label="Classic")
+    check("g.data[0].name === 'Stable' && g.data[0].mode === 'markers'")
     assert not errors, errors
     browser.close()
     print("Web interactions passed")

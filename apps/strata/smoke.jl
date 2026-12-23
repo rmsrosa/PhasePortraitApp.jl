@@ -348,6 +348,32 @@ function smoke()
     @assert viewer.screen == 1 && viewer.system.rhs == ("x", "v-y")
     @assert viewer.bounds == old_bounds && viewer.seeds == old_seeds
     println("Bifurcation editor, parameter sweep and phase portrait restoration passed")
+    load_example!(viewer, last(EXAMPLES))
+    viewer.selection = length(EXAMPLES) + 1
+    viewer.inputs = bound_buffers((-1.7,1.7,-1.7,1.7))
+    viewer.seeds = Point[(0.3,0.6)]
+    classic = frame!()
+    click_widget("plot_style")
+    @assert viewer.style == 2 && frame!() != classic
+    box = viewport(widget_rect(ui, CANVAS), viewer)
+    diagram_click(0f0, 0f0)
+    @assert viewer.inspected == (0.,0.) && viewer.seeds == [(0.3,0.6)]
+    @assert length(viewer.cache.analysis.value) == 9
+    ed.model = Bifurcation("λ*x+x^3-x^5")
+    ed.equation = TextBuffer(ed.model.rhs)
+    refresh_diagram!(ed)
+    choose_view(0.75f0)
+    before_slice = frame!()
+    click_widget("slice")
+    @assert ed.show_slice && frame!() != before_slice
+    paths = branches!(ed.model)
+    ed.fraction = 0.475f0
+    colored = frame!()
+    @assert length(ed.model.slice.value.stable) == 3
+    @assert length(ed.model.slice.value.unstable) == 2
+    viewer.style = 3
+    @assert frame!() != colored && branches!(ed.model) === paths
+    println("Strogatz, monochrome, equilibrium inspection and parameter slice passed")
     println("Strata CPU rendering, selection, visibility and bounds passed")
     return initial
 end

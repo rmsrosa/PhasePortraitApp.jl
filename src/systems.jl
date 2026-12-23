@@ -16,7 +16,8 @@ const EXAMPLES = [
      params=[Parameter("a", 1, -2, 2), Parameter("b", 1, 0, 3), Parameter("c", 0.3, -1, 2)]),
     (name="Hopf normal form", rhs=("a*x-y-x*(x^2+y^2)", "x+a*y-y*(x^2+y^2)"),
      params=[Parameter("a", 1, -2, 2)]),
-    (name="Linear saddle", rhs=("x", "-y"), params=Parameter[])
+    (name="Linear saddle", rhs=("x", "-y"), params=Parameter[]),
+    (name="Nine equilibria", rhs=("x-x^3", "y^3-y"), params=Parameter[]),
 ]
 
 # Translate syntax into a small arithmetic tree. Never evaluate Julia code.
