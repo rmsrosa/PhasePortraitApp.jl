@@ -20,8 +20,8 @@ function trace(paths, color, width; dash="solid")
     return (; x, y, type="scatter", mode="lines", line=(; color, width, dash))
 end
 
-function direction_trace(path, bounds, color, count, size)
-    steps = arrow_steps(path, bounds, count)
+function direction_trace(path, bounds, color, count, size, placement=ARC_ARROWS)
+    steps = arrow_steps(path, bounds, count, placement)
     # Plotly uses the preceding hidden marker to orient each visible arrow.
     points = Point[p for pair in steps for p in pair]
     marker = (; symbol="arrow", angleref="previous", size=repeat([0, size], length(steps)),
@@ -31,7 +31,7 @@ end
 
 css(rgb) = "rgb($(join(rgb, ",")))"
 
-function display_options(style, count, size)
+function display_options(style, count, size, placement)
     colors = plot_colors(style)
     classic = style == 1
     return (; classic, ink=css(colors.ink), paper=classic ? "white" : css(colors.paper),
@@ -39,14 +39,14 @@ function display_options(style, count, size)
             field=classic ? "#89a7b6" : css(colors.field),
             dx=classic ? "#099384" : css(colors.dx), dy=classic ? "#dc762b" : css(colors.dy),
             orbits=classic ? ORBIT_COLORS : (css(colors.curve),),
-            count=classic ? 0 : count, size=classic ? 14 : size)
+            placement=arrow_placement(style, placement), count, size=classic ? 14 : size)
 end
 
 function orbit_traces!(data, series, markers, bounds, opts)
     directions = Any[]
     for (path, color) in series
         push!(data, (; trace((path,), color, 2.6)..., name="Orbit"))
-        push!(directions, direction_trace(path, bounds, color, opts.count, opts.size))
+        push!(directions, direction_trace(path, bounds, color, opts.count, opts.size, opts.placement))
     end
     append!(data, directions)
     colors = [opts.orbits[mod1(i, length(opts.orbits))] for i in eachindex(markers)]
@@ -88,7 +88,7 @@ function figure_for(s, p, seeds, cache, opts, manifolds, visible, colors)
     data = Any[trace(s.field, opts.field, 1.1), trace(s.dx, opts.dx, 2; dash="dash"),
                trace(s.dy, opts.dy, 2; dash=opts.classic ? "dash" : "dot")]
     isnothing(manifolds) || manifold_traces!(data, manifolds, p, opts, visible, colors)
-    orbit_traces!(data, visible_orbits(cache, markers, opts.orbits), markers, p.bounds, opts)
+    orbit_traces!(data, visible_orbits(cache, markers, opts.orbits, opts.placement), markers, p.bounds, opts)
     shapes = Any[]
     if opts.classic
         points = fixedpoints(p, cache)
@@ -189,6 +189,7 @@ end
 
 @app Explorer begin
     @in plot_style = 1
+    @in arrow_mode = 0
     @in arrow_count = 3
     @in arrow_size = 12
     @in show_slice = false
@@ -351,11 +352,12 @@ end
         end
     end
 
-    @onchange isready, diagram_mode, diagram_revision, scalar_inputs, diagram_starts, diagram_density, diagram_field, diagram_trajectory, plot_style, arrow_count, arrow_size, show_slice, slice_fraction, diagram_direction begin
+    @onchange isready, diagram_mode, diagram_revision, scalar_inputs, diagram_starts, diagram_density, diagram_field, diagram_trajectory, plot_style, arrow_mode, arrow_count, arrow_size, show_slice, slice_fraction, diagram_direction begin
         isready && diagram_mode || return
         diagram_direction in eachindex(DIRECTIONS) || return
         plot_style in eachindex(PLOT_STYLES) && arrow_count in 1:6 && arrow_size in 8:18 || return
-        opts = display_options(plot_style, arrow_count, arrow_size)
+        arrow_mode in 0:3 || return
+        opts = display_options(plot_style, arrow_count, arrow_size, arrow_mode)
         length(scalar_inputs) == 4 + length(scalar.settings) || return
         diagram_density in DENSITIES || return
         iseven(length(diagram_starts)) && all(isfinite, diagram_starts) || return
@@ -391,11 +393,12 @@ end
         figure = diagram_figure(scalar, d, arrows, orbits, seeds, opts, slice)
     end
 
-    @onchange isready, diagram_mode, revision, time_input, axis_inputs, starts, density, trajectory, field, nullclines, equal, plot_style, arrow_count, arrow_size, time_direction, show_stable, show_unstable begin
+    @onchange isready, diagram_mode, revision, time_input, axis_inputs, starts, density, trajectory, field, nullclines, equal, plot_style, arrow_mode, arrow_count, arrow_size, time_direction, show_stable, show_unstable begin
         isready && !diagram_mode || return
         time_direction in eachindex(DIRECTIONS) || return
         plot_style in eachindex(PLOT_STYLES) && arrow_count in 1:6 && arrow_size in 8:18 || return
-        opts = display_options(plot_style, arrow_count, arrow_size)
+        arrow_mode in 0:3 || return
+        opts = display_options(plot_style, arrow_count, arrow_size, arrow_mode)
         if !iseven(length(starts)) || !all(isfinite, starts)
             message = PhasePortraitApp.SEED_MESSAGE
             return

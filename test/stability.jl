@@ -66,3 +66,36 @@ end
     @test isempty(arrow_steps(Point[(0.,0.),(0.,0.)],bounds,3))
     @test isempty(arrow_steps(Point[(2.,0.),(2.,1.)],bounds,3))
 end
+
+@testset "Rendered orbit arrow tangents and endpoints" begin
+    bounds = (0., 1., 0., 1.)
+    # The first tip is just past a sample. A partial segment would have
+    # identical endpoints after conversion to screen coordinates.
+    path = Point[(0.,0.), (0.,prevfloat(0.25)), (0.,0.5), (0.,1.)]
+    steps = arrow_steps(path, bounds, 3)
+    @test [q[2] for (_,q) in steps] ≈ [0.25, 0.5, 0.75]
+    @test all(Float32(p[2]) < Float32(q[2]) for (p,q) in steps)
+    @test arrow_placement(1, 0) == 1
+    @test arrow_placement(2, 0) == arrow_placement(3, 0) == 2
+    @test arrow_placement(1, 3) == 3
+    @test arrow_steps(path, bounds, 3, 1) == [(path[i-1], path[i]) for i in arrow_indices(path, bounds)]
+    @test isempty(arrow_steps(Point[], bounds, 3, 3))
+    @test isempty(arrow_steps(Point[(0.,0.), (0.,0.)], bounds, 3, 3))
+    @test isempty(arrow_steps(Point[(2.,0.), (2.,1.)], bounds, 3, 3))
+    clipped = Point[(0.,0.), (2.,1.), (2.,2.)]
+    tail, tip = only(arrow_steps(clipped, bounds, 6, 3))
+    @test tip == (1.,0.5) && tail[1] < tip[1] && tail[2] < tip[2]
+    tiny = Point[(0.,1.), (0.,nextfloat(0.5)), (0.,0.5), (0.,0.5)]
+    tail, tip = only(arrow_steps(tiny, bounds, 1, 3))
+    @test tip == (0.,0.5) && Float32(tail[2]) > Float32(tip[2])
+
+    model = Bifurcation()
+    seeds = Point[(-1.65,-1.71), (-1.31,-1.7), (-1.15,-1.81), (-1.04,-1.82),
+                  (-0.84,-1.76), (-0.47,-1.64), (-0.19,-1.55), (-0.09,-1.51)]
+    for orbit in diagram_orbits!(model, seeds)
+        steps = arrow_steps(orbit.path, diagram_bounds(model), 3)
+        @test length(steps) == 3
+        @test all(Float32(p[2]) < Float32(q[2]) for (p,q) in steps)
+        @test last(only(arrow_steps(orbit.path, diagram_bounds(model), 3, 3))) == last(orbit.path)
+    end
+end

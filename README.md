@@ -120,9 +120,20 @@ plot to set a starting point.
 | ◐ Half-filled | Saddle |
 | ◆ Diamond | Nonhyperbolic or inconclusive |
 
-**Orbit arrows** sets the requested number of arrowheads per path.
-**Arrow size** changes their size. The app spaces tips along the visible
-arc in normalized axis coordinates and skips crowded or overlapping tips.
+In either view, **Arrow placement** controls the direction markers on trajectories.
+
+- **Spread** picks the visible sample farthest from the start, then adds
+  well-separated samples up to six tips. This is the original Classic behavior.
+- **Arc length** spaces tips evenly along the visible curve, measuring each
+  coordinate relative to its axis span. **Orbit arrows** requests one to six
+  tips. Short paths and overlapping revolutions can show fewer.
+- **End only** puts one tip at the last visible point in increasing time.
+  With **Backward** this is the starting point if visible. With **Both** the
+  two halves share a single end arrow.
+
+Classic starts with **Spread**. Strogatz and Monochrome start with **Arc length**
+and also offer **Arrow size**. An explicit placement choice applies across
+styles and views. It leaves the direction field and saddle manifolds unchanged.
 
 ## Bifurcation diagrams
 

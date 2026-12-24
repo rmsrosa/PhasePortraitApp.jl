@@ -25,10 +25,25 @@ function arrow_indices(path, bounds)
     return selected
 end
 
+const SPREAD_ARROWS, ARC_ARROWS, END_ARROW = 1, 2, 3
+const ARROW_PLACEMENTS = ["Spread", "Arc length", "End only"]
+
+# Use the original style defaults until the user chooses a placement.
+arrow_placement(style, choice) = choice == 0 ? (style == 1 ? SPREAD_ARROWS : ARC_ARROWS) : choice
+
+# The two planar solves meet at the seed, in increasing time order. Treat
+# them as a single trajectory for End only, without mutating cached paths.
+function orbit_parts(parts, placement)
+    placement == END_ARROW && length(parts) == 2 || return parts
+    joined = copy(parts[1])
+    pop!(joined)  # The second part already includes the seed.
+    return [append!(joined, parts[2])]
+end
+
 # Use the selection index even when a preceding solve failed.
-function visible_orbits(cache, seeds, palette)
+function visible_orbits(cache, seeds, palette, placement=SPREAD_ARROWS)
     return ((path, palette[mod1(i, length(palette))])
-            for (i, seed) in enumerate(seeds) for path in cache.solutions[seed])
+            for (i, seed) in enumerate(seeds) for path in orbit_parts(cache.solutions[seed], placement))
 end
 
 function diagram_series(orbits, palette)
@@ -57,11 +72,19 @@ function clip_segment(x, y, u, w, bounds)
     return (x, y, u, w)
 end
 
-# Equally spaced tips on the visible arc in normalized plot coordinates.
+# A tip can be a rounding error past a vertex. Using that vertex as the
+# tail collapses the tangent in Float32 screen coordinates. Translate the
+# full segment to the tip and extend very short tangents for the renderer.
+function tangent_step(tip, dx, dy, arc)
+    scale = max(1., 0.01/arc)
+    return ((tip[1]-scale*dx, tip[2]-scale*dy), tip)
+end
+
+# Place tips on the visible arc in normalized plot coordinates.
 # Each pair is an independent tangent, so clipping never bridges a gap.
-function arrow_steps(path, bounds, count)
+function arrow_steps(path, bounds, count, placement=count == 0 ? SPREAD_ARROWS : ARC_ARROWS)
     steps = Tuple{Point,Point}[]
-    if count == 0
+    if placement == SPREAD_ARROWS
         for i in arrow_indices(path, bounds)
             push!(steps, (path[i-1],path[i]))
         end
@@ -69,6 +92,18 @@ function arrow_steps(path, bounds, count)
     end
     a,b,c,d = bounds
     width, height = b-a, d-c
+    if placement == END_ARROW
+        for i in length(path):-1:2
+            segment = clip_segment(path[i-1]..., path[i]..., bounds)
+            isnothing(segment) && continue
+            x,y,u,v = segment
+            arc = hypot((u-x)/width, (v-y)/height)
+            isfinite(arc) && arc > 0 || continue
+            push!(steps, tangent_step((u,v), u-x, v-y, arc))
+            break
+        end
+        return steps
+    end
     segments = NTuple{5,Float64}[]
     total = 0.
     for i in 2:length(path)
@@ -89,7 +124,7 @@ function arrow_steps(path, bounds, count)
             tip = (x+t*dx,y+t*dy)
             # Repeated revolutions can land on the same visible point.
             if !any(s -> hypot((tip[1]-s[2][1])/width, (tip[2]-s[2][2])/height) < 0.035, steps)
-                push!(steps, ((x,y),tip))
+                push!(steps, tangent_step(tip, dx, dy, arc))
             end
             j += 1
         end

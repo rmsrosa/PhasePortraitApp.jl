@@ -9,6 +9,7 @@ import statistics
 import subprocess
 import tempfile
 import threading
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -374,13 +375,13 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     assert up[1] < up[-1] and abs(up[-1]-0.94) < 0.01
     assert branch_at(up[0], 0.5, [159,164,255])
     scroll(1800)
-    page.mouse.click(170, 635)
+    page.mouse.click(170, 569)
     idle()
     assert abs(read()[1]-0.06) < 0.01 and read()[-2:] == up[:2]
-    page.mouse.click(280, 635)
+    page.mouse.click(280, 569)
     idle()
     assert abs(read()[1]-0.06) < 0.01 and read()[-2:] == up[-2:]
-    page.mouse.click(65, 635)
+    page.mouse.click(65, 569)
     idle()
     scroll(-2000)
     assert read() == up
@@ -531,6 +532,34 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     tap_panel(114)
     tap_panel(114)  # Back to controls
     assert field("x derivative").is_visible() and canvas.get_attribute("data-example") == "6"
+    # Inspect the rendered triangles, including tips coincident with samples.
+    resize(1100, 800)
+    page.mouse.click(260, 40)
+    idle()
+    choose_example(1)
+    page.mouse.click(180, 77)  # Strogatz
+    idle()
+    rect = canvas.evaluate("c => c.plotRect")
+    page.mouse.click(rect["left"] + 0.0875*rect["width"], rect["top"] + 0.9275*rect["height"])
+    idle()
+    orbit = read()
+    scroll(2000)
+
+    def arrow_tips():
+        with page.expect_download() as svg:
+            export_click("SVG")
+        figure = ET.parse(svg.value.path())
+        return [float(node.get("points").split()[1]) for node in figure.findall(".//{*}polygon")
+                if node.get("fill") == "#157b71"]
+
+    tips = arrow_tips()
+    assert len(tips) == 3 and tips[0] > tips[1] > tips[2], tips
+    assert abs(tips[0] - 2*tips[1] + tips[2]) < 0.01
+    page.mouse.click(280, 631)  # End only
+    idle()
+    end = arrow_tips()
+    assert len(end) == 1 and abs(end[0] - (2*tips[2] - tips[1])) < 0.01, end
+    assert read() == orbit
     assert not errors, errors
     browser.close()
 
