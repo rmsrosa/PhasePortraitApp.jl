@@ -186,10 +186,10 @@ function smoke()
     viewer.inputs .= TextBuffer.(("-1e-60", "1e-60", "-1e-60", "1e-60"))
     frame!()
     @assert viewer.bounds[1] == -1e-60
-    function click_widget(key)
+    function click_widget(key, fraction=0.5f0)
         rect = widget_rect(ui, widget_id(key))
         @assert rect.w > 0 && rect.h > 0
-        input.mouse_x = rect.x + rect.w/2
+        input.mouse_x = rect.x + rect.w*fraction
         input.mouse_y = rect.y + rect.h/2
         input.mouse_clicked = true
         frame!()
@@ -393,6 +393,13 @@ function smoke()
     input.mouse_clicked = false
     bare = frame!()
     @assert viewer.direction == 3 && length(viewer.cache.orbit.value) == 2
+    saved_paths = viewer.cache.orbit.value
+    click_widget("arrow_placement", 0.85f0)
+    @assert viewer.arrow_placement == 3 && frame!() != bare
+    click_widget("arrow_placement")
+    @assert viewer.arrow_placement == 2 && viewer.cache.orbit.value === saved_paths
+    click_widget("arrow_placement", 0.15f0)
+    @assert viewer.arrow_placement == 1
     click_widget("stable")
     stable = frame!()
     @assert viewer.stable && !viewer.unstable && stable != bare

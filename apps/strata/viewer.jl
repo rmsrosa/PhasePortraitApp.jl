@@ -19,6 +19,7 @@ Base.@kwdef mutable struct Viewer
     examples_open::Bool = false
     style::Int32 = 1
     inspected::Point = (NaN,NaN)
+    arrow_placement::Int32 = 0
     arrow_count::Int = 3
     arrow_size::Int = 12
     diagram::DiagramEditor = DiagramEditor()
@@ -206,9 +207,15 @@ function controls!(ui, v, input!::F = ui_text_input!; height=0f0) where {F}
         diagram_controls!(ui, v.diagram, input!, v.style)
         cursor_label!(ui, v)
     end
-    if v.style != 1
+    ui_label!(ui, "Arrow placement")
+    placement = Int32(arrow_placement(v.style, v.arrow_placement))
+    selected = ui_segmented!(ui, widget_id("arrow_placement"), ARROW_PLACEMENTS, placement; height=32f0)
+    selected == placement || (v.arrow_placement = selected)
+    if selected == ARC_ARROWS
         v.arrow_count = round(Int, ui_slider!(ui, widget_id("arrow_count"), "Orbit arrows",
             Float32(v.arrow_count), 1f0, 6f0; width=260f0, is_int=true))
+    end
+    if v.style != 1
         v.arrow_size = round(Int, ui_slider!(ui, widget_id("arrow_size"), "Arrow size",
             Float32(v.arrow_size), 8f0, 18f0; width=260f0, is_int=true))
     end
@@ -399,10 +406,11 @@ end
 
 function draw_orbits!(list, series, seeds, bounds, px, py, v)
     a, b, c, d = bounds
+    placement = arrow_placement(v.style, v.arrow_placement)
     for (path, color) in series
         stroke = v.style == 1 ? color : rgba(plot_colors(v.style).curve...)
         draw_path!(list, path, bounds, px, py, stroke, 2.5f0)
-        for (from, to) in arrow_steps(path, bounds, v.style == 1 ? 0 : v.arrow_count)
+        for (from, to) in arrow_steps(path, bounds, v.arrow_count, placement)
             draw_direction!(list, from, to, px, py, stroke, v.style == 1 ? 12f0 : Float32(v.arrow_size))
         end
     end
@@ -616,7 +624,8 @@ function portrait!(list, v, box, input, interactive, atlas)
     end
     (v.stable || v.unstable) && draw_manifolds!(list, v, p, px, py)
     if v.trajectory
-        series = visible_orbits(v.cache, v.seeds, ORBIT_COLORS)
+        placement = arrow_placement(v.style, v.arrow_placement)
+        series = visible_orbits(v.cache, v.seeds, ORBIT_COLORS, placement)
         draw_orbits!(list, series, v.seeds, v.bounds, px, py, v)
     end
     if !classic

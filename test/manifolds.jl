@@ -15,11 +15,15 @@
     pair = layers!(cache, both)
     @test pair.orbit == [path, only(forward.orbit)]
     @test !trajectory_failed(both, pair)
-    for line in pair.orbit, count in (0, 3)
-        steps = arrow_steps(line, both.bounds, count)
+    for line in pair.orbit, placement in 1:3
+        steps = arrow_steps(line, both.bounds, 3, placement)
         @test !isempty(steps)
         @test all(x < u && y > v for ((x,y),(u,v)) in steps)
     end
+    joined, color = only(visible_orbits(cache, Point[seed], (:blue,), 3))
+    @test color == :blue && first(joined) == first(path)
+    @test last(only(arrow_steps(joined, both.bounds, 3, 3))) == last(only(forward.orbit))
+    @test length(cache.solutions[seed]) == 2
     other = (1., 0.25)
     seeds = Point[seed, other]
     expanded = layers!(cache, both, seeds)
