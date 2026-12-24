@@ -265,13 +265,13 @@ with sync_playwright() as playwright:
     check("g.data.some(t => t.name === 'unstable' && t.x.length === 2)")
     check("g.layout.annotations.length === 3")
     page.get_by_label("Bifurcation examples").select_option(label="Quorum sensing")
-    check("g.layout.xaxis.title.text === 'ρ' && !g.layout.annotations?.length")
-    assert panel.get_by_label("Fixed a", exact=True).input_value() == "0.5"
-    edit("Fixed a", "0.05")
     check("g.layout.xaxis.title.text === 'ρ' && g.layout.annotations?.length === 2")
+    assert panel.get_by_label("Fixed a", exact=True).input_value() == "0.05"
     check("g.layout.annotations.every(a => a.text === 'SN' && a.x > 0)")
     check("g.layout.xaxis.range.join() === '0,3' && g.layout.yaxis.range.join() === '0,3'")
     check_exports(page, lambda fmt: page.locator(f'[data-format="{fmt}"]').click(), "bifurcation-diagram")
+    edit("Fixed a", "0.5")
+    check("g.layout.xaxis.title.text === 'ρ' && !g.layout.annotations?.length")
     page.get_by_label("Bifurcation examples").select_option(label="Bifurcation from infinity")
     check("g.layout.annotations[0]?.text.includes('infinity')")
     check("g.layout.yaxis.range.join() === '-6,6'")

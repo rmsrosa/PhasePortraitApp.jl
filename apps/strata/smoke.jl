@@ -417,11 +417,11 @@ function smoke()
         ed.show_slice = false
         refresh_diagram!(ed)
         frame!()
-        @assert ed.model.sweep == 1 && text_buffer_string(ed.fixed[2]) == "0.5"
-        @assert isempty(critical_points!(ed.model))
-        ed.fixed[2] = TextBuffer("0.05")
-        frame!()
+        @assert ed.model.sweep == 1 && text_buffer_string(ed.fixed[2]) == "0.05"
         @assert length(critical_points!(ed.model)) == 2
+        ed.fixed[2] = TextBuffer("0.5")
+        frame!()
+        @assert isempty(critical_points!(ed.model))
         for screen in (1,2), format in 1:3
             viewer.screen = screen
             viewer.export_format = format

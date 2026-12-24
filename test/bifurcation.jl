@@ -145,16 +145,16 @@ end
     end
     q = Bifurcation(BIFURCATIONS[7].rhs)
     @test [p.name for p in q.settings] == ["ρ", "a"]
-    @test q.sweep == 1 && q.settings[2].value == 0.5
+    @test q.sweep == 1 && q.settings[2].value == 0.05
     @test diagram_bounds(q) == (0.,3.,0.,3.)
-    @test isempty(critical_points!(q))
-    @test length(diagram_slice!(q, 2.).stable) == 1
-    @test set_diagram!(q, diagram_bounds(q), [1., 0.05])
-    @test q.settings[q.sweep].name == "ρ"
     @test all(e -> e.kind == :fold, critical_points!(q))
     @test sort([e.point[1] for e in critical_points!(q)]) ≈ [1.80895205,2.29775645]
     @test length(diagram_slice!(q, 2.).stable) == 2
     @test length(diagram_slice!(q, 2.).unstable) == 1
+    @test set_diagram!(q, diagram_bounds(q), [1., 0.5])
+    @test q.settings[q.sweep].name == "ρ"
+    @test isempty(critical_points!(q))
+    @test length(diagram_slice!(q, 2.).stable) == 1
     @test isnothing(infinity_parameter(q))
     b = Bifurcation(BIFURCATIONS[8].rhs)
     @test infinity_parameter(b) == 0. && isempty(critical_points!(b))

@@ -463,9 +463,9 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     page.mouse.click(170, 369)
     idle()
     assert field("Scalar derivative").input_value() == "ρ*(a+x^2/(1+x^2))-x"
-    assert field("Fixed a").input_value() == "0.5"
-    edit("Fixed a", "0.05")
     assert field("Fixed a").input_value() == "0.05"
+    edit("Fixed a", "0.5")
+    assert field("Fixed a").input_value() == "0.5"
     assert canvas.evaluate("c => c.bounds") == [0, 3, 0, 3]
     scroll(2000)
 

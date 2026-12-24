@@ -193,9 +193,8 @@ The signal promotes its own production through a saturating response.
 \dot{x}=\rho\left(a+\frac{x^2}{1+x^2}\right)-x.
 ```
 
-The sweep starts on ρ with **Fixed a** set to 0.5. At this value there
-is one equilibrium for each nonnegative density. To see hysteresis, change
-**Fixed a** to 0.05. Choose **Strogatz**, enable **Parameter slice** and
+The sweep starts on ρ with **Fixed a** set to 0.05, so both folds are
+visible immediately. Choose **Strogatz**, enable **Parameter slice** and
 move it to ρ ≈ 2.
 Try vertical orbits starting near x = 0.4 and x = 1.0. They approach
 different attracting equilibria at the same density. The unstable middle
