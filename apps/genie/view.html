@@ -10,10 +10,12 @@
       <option :value="3">Monochrome</option>
     </select>
     <small><!--version--></small>
+    <a href="https://github.com/rmsrosa/PhasePortraitApp.jl" target="_blank" rel="noopener noreferrer">GitHub</a>
     <nav id="figure-actions" aria-label="Export figure">
       <button data-format="SVG">SVG</button>
       <button data-format="PNG">PNG</button>
       <button data-format="PDF" title="Print or save as PDF">PDF</button>
+      <button data-format="TikZ" title="Download LaTeX source">TikZ</button>
     </nav>
   </header>
   <h1>{{diagram_mode ? scalar_title : title_text}}</h1>
@@ -73,6 +75,7 @@
         <option :value="2">Backward</option>
         <option :value="3">Both</option>
       </select>
+      <label><input type="checkbox" v-model="show_starts"> Show starting points</label>
       <h3>Arrow placement</h3>
       <select aria-label="Arrow placement" :value="arrow_mode || (plot_style === 1 ? 1 : 2)"
               v-on:change="e => arrow_mode = Number(e.target.value)">
@@ -90,10 +93,13 @@
       </template>
       <div class="mode">
         <label><input type="radio" name="diagram-mode" :checked="!diagram_multiple"
-          v-on:change="diagram_multiple = false; diagram_starts = diagram_starts.slice(-2)"> Single trajectory</label>
+          v-on:change="diagram_multiple = false; hold_parameter = false; diagram_starts = diagram_starts.slice(-2)"> Single trajectory</label>
         <label><input type="radio" name="diagram-mode" :checked="diagram_multiple"
           v-on:change="diagram_multiple = true"> Multiple trajectories</label>
       </div>
+      <label v-if="diagram_multiple"><input type="checkbox" v-model="hold_parameter"> Hold parameter
+        <span v-if="hold_parameter && diagram_starts.length">({{scalar_names[sweep_index-1]}} = {{Number(diagram_starts.at(-2).toPrecision(6))}})</span>
+      </label>
       <button class="clear" v-on:click="diagram_starts = []">Clear orbits</button>
       <p class="coordinates" v-if="diagram_starts.length">Start: ({{diagram_starts.slice(-2).map(x => Number(x.toPrecision(4))).join(', ')}})<br v-if="diagram_time"><span v-if="diagram_time">Estimated time: {{diagram_time}}</span></p>
     </aside>
@@ -146,6 +152,7 @@
       <label><input id="field" type="checkbox" v-model="field"> Direction field</label>
       <label><input id="nullclines" type="checkbox" v-model="nullclines"> Nullclines
         <b style="color:var(--dx,#099384)">x′</b> / <b style="color:var(--dy,#dc762b)">y′</b></label>
+      <label><input type="checkbox" v-model="show_starts"> Show starting points</label>
       <h3>Arrow placement</h3>
       <select aria-label="Arrow placement" :value="arrow_mode || (plot_style === 1 ? 1 : 2)"
               v-on:change="e => arrow_mode = Number(e.target.value)">

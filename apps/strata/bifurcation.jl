@@ -18,6 +18,7 @@ Base.@kwdef mutable struct DiagramEditor
     inspected::Point = (NaN,NaN)
     fraction::Float32 = 0.5f0
     mode::Int32 = 2
+    hold_parameter::Bool = false
     direction::Int32 = 1
     seeds::Path = Point[]
     field::Bool = true
@@ -26,6 +27,7 @@ end
 
 function refresh_diagram!(ed)
     empty!(ed.seeds)
+    ed.hold_parameter = false
     ed.inspected = (NaN,NaN)
     ed.inputs = bound_buffers(diagram_bounds(ed.model))
     ed.fixed = fixed_buffers(ed.model)

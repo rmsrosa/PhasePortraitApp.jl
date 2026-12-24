@@ -29,6 +29,9 @@ with sync_playwright() as playwright:
             f"return g?.data?.length && ({condition}) }}"
         )
 
+    repo = page.get_by_role("link", name="GitHub")
+    assert repo.is_visible() and repo.get_attribute("href") == "https://github.com/rmsrosa/PhasePortraitApp.jl"
+    assert repo.get_attribute("target") == "_blank"
     version = page.locator("#studio header small")
     assert version.is_visible() and version.inner_text().startswith("v")
     assert version.inner_text() in page.title()
@@ -211,6 +214,13 @@ with sync_playwright() as playwright:
     check("g.data.length === 4")
     panel.get_by_label("Trajectory", exact=True).check()
     check("g.data.length === 9")
+    panel.get_by_label("Hold parameter").check()
+    start(0.7, -1.25)
+    check("g.data.at(-1).x.length === 3 && g.data.at(-1).x.at(-1) === g.data.at(-1).x.at(-2)")
+    panel.get_by_label("Show starting points").uncheck()
+    check("!g.data.some(t => t.name === 'Start') && g.data.filter(t => t.name === 'Orbit').length === 3")
+    panel.get_by_label("Show starting points").check()
+    check("g.data.at(-1).name === 'Start'")
     panel.get_by_label("Single trajectory").check()
     check("g.data.at(-1).x.length === 1 && g.data.at(-1).x[0] < 0")
     start(1, -0.25)
@@ -271,6 +281,13 @@ with sync_playwright() as playwright:
     page.locator("#inspection").filter(has_text="Saddle").wait_for()
     assert "Eigenvalues" in page.locator("#inspection").inner_text()
     assert plot.evaluate("el => el.closest('.js-plotly-plot').data.at(-2).x") == [2]
+    box = plot.bounding_box()
+    plot.click(position={"x": box["width"]*0.75, "y": box["height"]*0.3125})
+    check("g.data.some(t => t.name === 'Orbit' && t.y.at(-2) > 4)")
+    corner_x = plot.evaluate("el => el.closest('.js-plotly-plot').data.at(-2).x[0]")
+    page.select_option("#examples", "7")
+    page.get_by_role("heading", name="Two-species populations").wait_for()
+    assert page.locator(".parameter").count() == 6
     page.get_by_role("button", name="Bifurcation diagram").click()
     check("g.data.some(t => t.name === 'Unstable' && t.line?.dash === 'dash')")
     page.get_by_label("Bifurcation examples").select_option("5")
@@ -303,8 +320,8 @@ with sync_playwright() as playwright:
     check("g.data[3].name === 'Orbit' && g.data[3].x.length === 52")
     direction = page.get_by_label("Integration direction")
     direction.select_option(label="Backward")
-    check("g.data[3].name === 'Orbit' && Math.abs(g.data[3].x[0]-2/Math.E) < 1e-5")
-    check("g.data[3].x.at(-2) === 2 && g.data[4].x[1] > g.data[4].x[0]")
+    check(f"g.data[3].name === 'Orbit' && Math.abs(g.data[3].x[0]-{corner_x}/Math.E) < 1e-5")
+    check(f"g.data[3].x.at(-2) === {corner_x} && g.data[4].x[1] > g.data[4].x[0]")
     direction.select_option(label="Both")
     check("g.data.filter(t => t.name === 'Orbit').length === 2")
     check("g.data[3].line.color === g.data[4].line.color && g.data.at(-2).x.length === 1")

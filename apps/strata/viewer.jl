@@ -20,6 +20,7 @@ Base.@kwdef mutable struct Viewer
     style::Int32 = 1
     inspected::Point = (NaN,NaN)
     arrow_placement::Int32 = 0
+    show_starts::Bool = true
     arrow_count::Int = 3
     arrow_size::Int = 12
     diagram::DiagramEditor = DiagramEditor()
@@ -182,7 +183,7 @@ function example_list!(ui, v)
     end_scroll!(ui)
 end
 
-function controls!(ui, v, input!::F = ui_text_input!; height=0f0) where {F}
+function controls!(ui, v, input!::F = ui_text_input!; height=0f0, footer! = nothing) where {F}
     begin_vstack!(ui; width=344f0, height, gap=4f0, padding=Edges(10f0))
     push_style!(ui; font_sm=13f0)
     previous_screen = v.screen
@@ -206,7 +207,17 @@ function controls!(ui, v, input!::F = ui_text_input!; height=0f0) where {F}
     else
         diagram_controls!(ui, v.diagram, input!, v.style)
         cursor_label!(ui, v)
+        ed = v.diagram
+        if ed.mode == 2
+            name = ed.model.settings[ed.model.sweep].name
+            label = ed.hold_parameter && !isempty(ed.seeds) ?
+                "Hold $name = " * string(round(last(ed.seeds)[1]; sigdigits=6)) : "Hold parameter"
+            ed.hold_parameter = ui_toggle!(ui, widget_id("hold_parameter"), label, ed.hold_parameter)
+        else
+            ed.hold_parameter = false
+        end
     end
+    v.show_starts = ui_toggle!(ui, widget_id("show_starts"), "Show starting points", v.show_starts)
     ui_label!(ui, "Arrow placement")
     placement = Int32(arrow_placement(v.style, v.arrow_placement))
     selected = ui_segmented!(ui, widget_id("arrow_placement"), ARROW_PLACEMENTS, placement; height=32f0)
@@ -221,13 +232,14 @@ function controls!(ui, v, input!::F = ui_text_input!; height=0f0) where {F}
     end
     begin_hstack!(ui; height=32f0, gap=5f0)
     ui_label!(ui, "Export")
-    for (i, format) in enumerate(("SVG", "PNG", "PDF"))
-        if ui_button!(ui, widget_id("export" * format), format; height=30f0, min_w=64f0, fixed_w=64f0)
+    for (i, format) in enumerate(("SVG", "PNG", "PDF", "TikZ"))
+        if ui_button!(ui, widget_id("export" * format), format; height=30f0, min_w=54f0, fixed_w=54f0)
             v.export_format = i
         end
     end
     end_container!(ui)
     isempty(v.export_message) || ui_label!(ui, v.export_message; size_px=13f0)
+    isnothing(footer!) || footer!(ui)
     end_scroll!(ui)
     end_container!(ui)
 end
@@ -269,6 +281,8 @@ function portrait_controls!(ui, v, input!::F) where {F}
     end
     if v.failed && v.trajectory
         ui_label!(ui, "A trajectory direction failed."; color=COLORS[3])
+    elseif v.trajectory && !isempty(v.cache.truncated)
+        ui_label!(ui, "Showing partial orbit (solver stopped)."; color=COLORS[3], size_px=14f0)
     end
 end
 
@@ -398,6 +412,9 @@ function select_seed!(v, box, bounds, input, interactive)
     if interactive && input.mouse_clicked
         point = cursor_point(box, bounds, input)
         if !isnothing(point)
+            if v isa DiagramEditor && v.mode == 2 && v.hold_parameter && !isempty(v.seeds)
+                point = (last(v.seeds)[1], point[2])
+            end
             v.mode == 1 && empty!(v.seeds)
             push!(v.seeds, point)
         end
@@ -414,6 +431,7 @@ function draw_orbits!(list, series, seeds, bounds, px, py, v)
             draw_direction!(list, from, to, px, py, stroke, v.style == 1 ? 12f0 : Float32(v.arrow_size))
         end
     end
+    v.show_starts || return
     for (i, (x,y)) in enumerate(seeds)
         a <= x <= b && c <= y <= d || continue
         dot = Circle(px(x), py(y), 5f0)

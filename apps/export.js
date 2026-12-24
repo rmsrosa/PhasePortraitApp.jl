@@ -7,9 +7,11 @@ async function exportFigure(svg, format, name) {
     link.href = href;
     link.click();
   };
-  if (format === 'SVG') {
-    const url = URL.createObjectURL(new Blob([svg], {type: 'image/svg+xml;charset=utf-8'}));
-    download(url, 'svg');
+  if (format === 'SVG' || format === 'TikZ') {
+    const tex = format === 'TikZ';
+    const type = (tex ? 'text/plain' : 'image/svg+xml') + ';charset=utf-8';
+    const url = URL.createObjectURL(new Blob([tex ? tikzFigure(svg) : svg], {type}));
+    download(url, tex ? 'tex' : 'svg');
     setTimeout(() => URL.revokeObjectURL(url), 30000);
     return;
   }

@@ -1,5 +1,10 @@
 # PhasePortraitApp.jl
 
+[![App online](https://img.shields.io/badge/app-online-orange.svg)](https://rmsrosa.github.io/PhasePortraitApp.jl/)
+[![CI](https://github.com/rmsrosa/PhasePortraitApp.jl/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/rmsrosa/PhasePortraitApp.jl/actions/workflows/test.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE.md)
+![GitHub repo size](https://img.shields.io/github/repo-size/rmsrosa/PhasePortraitApp.jl)
+
 Explore planar phase portraits and scalar bifurcation diagrams in a browser
 or a native Strata window. All versions use the same Julia engine and start with the
 Van der Pol oscillator.
@@ -69,8 +74,18 @@ the list for that view. Swipe up or scroll down for more examples. Choose
 **Back to controls** to close the list without changing the system.
 
 Load the Van der Pol oscillator, damped pendulum, Duffing oscillator, Hopf
-normal form, linear saddle or **Nine equilibria** from the menu. Each example loads its own
-parameter defaults. The axes, starting points and integration time stay in place.
+normal form, linear saddle, **Nine equilibria** or **Two-species populations**.
+Each example loads its own parameter defaults. The axes, starting points and
+integration time stay in place.
+
+In **Two-species populations** the equations are
+
+- x′ = (λ − ax − by)x
+- y′ = (μ − cx − dy)y
+
+The defaults λ = μ = 2, a = d = 1 and b = c = 0.5 model competition with
+coexistence at (4/3, 4/3). All six sliders allow both signs. Try negative b
+or c to change how one species affects the other.
 
 Edit either right-hand side and press **Enter** or
 **Tab**, click outside the field or choose **Apply equations**. For example, try `y` and `-k*x-b*y`.
@@ -168,8 +183,12 @@ Click or tap the diagram to start an orbit at the selected
 parameter and x. The parameter stays fixed, so both the field and the
 orbit arrows point vertically. For the supercritical pitchfork, try
 (1, 0.25) and (1, 1.75) to approach x = 1 from opposite sides.
-**Multiple trajectories** is selected initially. Choose **Single trajectory**
-to replace the last orbit with each click, or **Clear orbits** to start over.
+**Multiple trajectories** is selected initially. To align orbits vertically,
+click once, enable **Hold parameter**, then click at different heights. Each
+click uses the exact parameter of the last start. If there are no starts,
+the next click sets the parameter. Turn the hold off to choose another line.
+**Single trajectory** releases the hold and replaces the orbit with each
+click. **Clear orbits** removes all starts.
 Use **Grid density**, **Direction field** and **Trajectory** independently
 of the phase portrait. Changing the equation, example or sweep clears the
 diagram starts. Editing fixed values recalculates their orbits.
@@ -235,7 +254,7 @@ for this example only. There is no finite bifurcation at (0, 0).
 
 ## Exporting a figure
 
-Select **SVG**, **PNG** or **PDF** beside the version in Genie or at the
+Select **SVG**, **PNG**, **PDF** or **TikZ** beside the version in Genie or at the
 bottom of the controls in Strata and WebAssembly. The export draws just
 the plot at the current limits, with the selected layers, style and arrows.
 The square output uses a fresh layout, so its aspect can differ from the
@@ -244,7 +263,11 @@ window. **Equal x and y units** still applies to phase portraits.
 - SVG keeps vector paths. PNG produces a 2400 × 2400 image.
 - In the browsers, PDF opens the print dialog. Select **Save as PDF** and
   disable browser headers and footers. The WASM app works offline after loading.
-- Native Strata uses Cairo and saves files in the current working directory.
+- TikZ saves an editable, standalone LaTeX drawing with the current plot
+  geometry. Compile the downloaded file with, for example,
+  `pdflatex phase-portrait.tex`. Install the `standalone` class and PGF/TikZ,
+  including its `svg.path` library for browser exports.
+- Native Strata saves files in the current working directory.
   The name starts with `phase-portrait` or `bifurcation-diagram`. Repeated
   exports add a number to preserve earlier files.
 
@@ -320,6 +343,8 @@ SDL2 at startup on macOS. If the driver does not send contacts, use
 - In **Single trajectory**, each click replaces the starting point. In
   **Multiple trajectories**, each click adds an orbit. Returning to single
   mode keeps the latest point. **Clear orbits** removes all starting points.
+- **Show starting points** is on by default. Turn it off to hide the solid
+  dots in both views and in exports while retaining the orbits and arrows.
 - **Cursor** shows the coordinates under the pointer and clears outside the
   plot. Both equations appear on separate lines above the controls.
 - Arrowheads on the orbits indicate forward time. In Classic, starting dots and
@@ -334,8 +359,11 @@ SDL2 at startup on macOS. If the driver does not send contacts, use
 - Enter finite axis limits in increasing order with a finite span. Invalid or
   incomplete edits leave the last valid view in place. The Equal x and y units option preserves
   the limits and centers the plot within the available space.
-- If a trajectory overflows or exceeds the solver budget, the other layers
-  remain available. Click a different point or change a parameter to retry.
+- In **Nine equilibria**, trajectories in the four outer corners escape in
+  finite time. If the solver stops because the solution grows unstable or
+  the required step becomes too small, the app shows the finite steps it
+  accepted and flags the partial orbit. If the solve exceeds its work
+  budget, the other layers remain available.
 - **Grid density** sets the number of field samples per axis (5 to 41,
   default 19). In Classic, pink markers show fixed points. Clearing trajectories
   leaves these markers in place.

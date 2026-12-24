@@ -34,7 +34,7 @@ or use the adjacent arrows to step by one. See the [equation syntax](../../READM
 Choose **Quorum sensing** or **Bifurcation from infinity** from the
 scalar examples. Tap a labeled bifurcation to see its coordinates.
 Use [figure export](../../README.md#exporting-a-figure) at the bottom
-of the controls to download SVG or PNG or print the plot to PDF.
+of the controls to download SVG, PNG or TikZ source (.tex), or print to PDF.
 
 ## Local build
 
@@ -93,7 +93,7 @@ python check_probes.py
 The smoke test serves only the built files under `/PhasePortraitApp.jl/`.
 It checks for requests outside that prefix and WebSockets, shuts down HTTP,
 takes the browser offline, exercises the canvas and collects trajectory samples.
-The test selects all six systems from the Strata menu, changes each Duffing
+The test selects all seven systems from the Strata menu, changes each Duffing
 slider separately, and switches between systems with the same parameter
 values. It also edits custom equations, checks parameter discovery and
 reordering, tries invalid input, scrolls the panel and exercises the stepper
@@ -149,11 +149,12 @@ python /path/to/PhasePortraitApp.jl/apps/wasm/check_flux.py build/web/flux/flux.
 
 The browser uses the desktop `viewer.jl` layout, layer controls, clipping,
 dashes, arrows, marker drawing and coordinate transforms. The Strata dropdown
-loads Van der Pol, the damped pendulum, Duffing, the Hopf normal form or
-the linear saddle from the shared `EXAMPLES` list. Changing systems restores
+loads Van der Pol, the damped pendulum, Duffing, the Hopf normal form,
+the linear saddle, Nine equilibria and Two-species populations from the
+shared `EXAMPLES` list. Changing systems restores
 the new example's parameter defaults and keeps the starting points, duration,
 grid and layer settings. The panel shows one slider per parameter, including
-three for Duffing and none for the saddle.
+six for Two-species populations and none for the saddle.
 
 Strata renders one 1100 × 800 frame on the CPU. The browser splits it
 at the gutter into a 740 × 800 plot and a 360-pixel-wide control panel.

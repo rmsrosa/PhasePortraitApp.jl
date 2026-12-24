@@ -31,10 +31,10 @@ end
 
 css(rgb) = "rgb($(join(rgb, ",")))"
 
-function display_options(style, count, size, placement)
+function display_options(style, count, size, placement, show_starts)
     colors = plot_colors(style)
     classic = style == 1
-    return (; classic, ink=css(colors.ink), paper=classic ? "white" : css(colors.paper),
+    return (; classic, show_starts, ink=css(colors.ink), paper=classic ? "white" : css(colors.paper),
             curve=css(colors.curve), accent=css(colors.accent),
             field=classic ? "#89a7b6" : css(colors.field),
             dx=classic ? "#099384" : css(colors.dx), dy=classic ? "#dc762b" : css(colors.dy),
@@ -49,6 +49,7 @@ function orbit_traces!(data, series, markers, bounds, opts)
         push!(directions, direction_trace(path, bounds, color, opts.count, opts.size, opts.placement))
     end
     append!(data, directions)
+    opts.show_starts || return
     colors = [opts.orbits[mod1(i, length(opts.orbits))] for i in eachindex(markers)]
     push!(data, (; x=first.(markers), y=last.(markers), mode="markers", name="Start",
                  marker=(size=11, color=colors, line=(width=2, color="white"))))
@@ -189,6 +190,8 @@ end
 
 @app Explorer begin
     @in plot_style = 1
+    @in show_starts = true
+    @in hold_parameter = false
     @in arrow_mode = 0
     @in arrow_count = 3
     @in arrow_size = 12
@@ -325,6 +328,7 @@ end
         # limits first so the previous example cannot overwrite them.
         scalar_inputs = diagram_fields(scalar)
         if action != "apply" || scalar.rhs != previous_rhs
+            hold_parameter = false
             diagram_starts = Float64[]
         end
         scalar_error = ""
@@ -352,12 +356,12 @@ end
         end
     end
 
-    @onchange isready, diagram_mode, diagram_revision, scalar_inputs, diagram_starts, diagram_density, diagram_field, diagram_trajectory, plot_style, arrow_mode, arrow_count, arrow_size, show_slice, slice_fraction, diagram_direction begin
+    @onchange isready, diagram_mode, diagram_revision, scalar_inputs, diagram_starts, diagram_density, diagram_field, diagram_trajectory, plot_style, show_starts, arrow_mode, arrow_count, arrow_size, show_slice, slice_fraction, diagram_direction begin
         isready && diagram_mode || return
         diagram_direction in eachindex(DIRECTIONS) || return
         plot_style in eachindex(PLOT_STYLES) && arrow_count in 1:6 && arrow_size in 8:18 || return
         arrow_mode in 0:3 || return
-        opts = display_options(plot_style, arrow_count, arrow_size, arrow_mode)
+        opts = display_options(plot_style, arrow_count, arrow_size, arrow_mode, show_starts)
         length(scalar_inputs) == 4 + length(scalar.settings) || return
         diagram_density in DENSITIES || return
         iseven(length(diagram_starts)) && all(isfinite, diagram_starts) || return
@@ -393,12 +397,12 @@ end
         figure = diagram_figure(scalar, d, arrows, orbits, seeds, opts, slice)
     end
 
-    @onchange isready, diagram_mode, revision, time_input, axis_inputs, starts, density, trajectory, field, nullclines, equal, plot_style, arrow_mode, arrow_count, arrow_size, time_direction, show_stable, show_unstable begin
+    @onchange isready, diagram_mode, revision, time_input, axis_inputs, starts, density, trajectory, field, nullclines, equal, plot_style, show_starts, arrow_mode, arrow_count, arrow_size, time_direction, show_stable, show_unstable begin
         isready && !diagram_mode || return
         time_direction in eachindex(DIRECTIONS) || return
         plot_style in eachindex(PLOT_STYLES) && arrow_count in 1:6 && arrow_size in 8:18 || return
         arrow_mode in 0:3 || return
-        opts = display_options(plot_style, arrow_count, arrow_size, arrow_mode)
+        opts = display_options(plot_style, arrow_count, arrow_size, arrow_mode, show_starts)
         if !iseven(length(starts)) || !all(isfinite, starts)
             message = PhasePortraitApp.SEED_MESSAGE
             return
@@ -422,6 +426,8 @@ end
             PhasePortraitApp.TIME_MESSAGE
         elseif trajectory_failed(state, paths, length(seeds))
             PhasePortraitApp.SOLVE_MESSAGE
+        elseif trajectory && !isempty(memo.truncated)
+            "Showing a partial orbit because the solver stopped before the final time."
         else
             ""
         end
@@ -493,6 +499,8 @@ const selectSeed = e => {
       }
     }
     inspection.textContent = ''
+    if (this.diagram_multiple && this.hold_parameter && this.diagram_starts.length)
+      point[0] = this.diagram_starts.at(-2)
     this.diagram_starts = [...(this.diagram_multiple ? this.diagram_starts : []), ...point]
   } else {
     const g = chart.querySelector('.js-plotly-plot')
@@ -572,10 +580,16 @@ function ui()
                    "<!--version-->" => APP_VERSION)
 end
 
+# Serve TeX escapes verbatim, outside the Julia template parser.
+Genie.Router.route("/tikz.js") do
+    Genie.Renderer.respond(read(joinpath(@__DIR__, "../tikz.js"), String), :javascript)
+end
+
 const page_layout = DEFAULT_LAYOUT(;
     title="PhasePortraitApp.jl $APP_VERSION", include_themes=false, footer="",
     meta=Dict("viewport"=>"width=device-width, initial-scale=1"),
-    head_content=["<script>" * read(joinpath(@__DIR__, "../export.js"), String) * "</script>",
+    head_content=["<script src='tikz.js'></script>",
+                  "<script>" * read(joinpath(@__DIR__, "../export.js"), String) * "</script>",
                   "<script>" * read(joinpath(@__DIR__, "../gestures.js"), String) * "</script>",
                   "<link rel='icon' href='data:,'><style>" *
                  read(joinpath(@__DIR__, "style.css"), String) * "</style>"])

@@ -9,6 +9,12 @@ def check_exports(page, click, name):
     root = ET.parse(vector.value.path()).getroot()
     assert root.tag.endswith("svg") and len(root.findall(".//{*}path")) > 0
     assert not root.findall(".//{*}image")
+    with page.expect_download(timeout=15000) as source:
+        click("TikZ")
+    assert source.value.suggested_filename == name + ".tex"
+    tex = source.value.path().read_text()
+    assert r"\begin{tikzpicture}" in tex and r"\path[" in tex
+    assert r"\includegraphics" not in tex and tex.strip().endswith(r"\end{document}")
     with page.expect_download(timeout=15000) as bitmap:
         click("PNG")
     assert bitmap.value.suggested_filename == name + ".png"

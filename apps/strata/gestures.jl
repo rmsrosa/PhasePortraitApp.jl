@@ -129,7 +129,19 @@ function navigate_input!(nav, v, box, input, fingers)
     end
 end
 
+function open_url(url)
+    status = Strata.@_sdl_ccall(:SDL_OpenURL, Cint, (Cstring,), url)
+    iszero(status) || @warn "Could not open the repository in the default browser" url
+end
+
+function repository_button!(ui, launch=open_url)
+    if ui_button!(ui, widget_id("repository"), "GitHub repository"; height=30f0, variant=VARIANT_SECONDARY)
+        launch("https://github.com/rmsrosa/PhasePortraitApp.jl")
+    end
+end
+
 function desktop_renderer(nav)
+    panel!(ui, v) = controls!(ui, v; footer! = repository_button!)
     function desktop!(list, v, ui, width, height, metrics)
         rect = widget_rect(ui, CANVAS)
         if rect.w > 100 && rect.h > 80 && ui.overlays.count == 0 && ui.input.window_focused
@@ -138,7 +150,7 @@ function desktop_renderer(nav)
             nav.previous = nav.start = nav.tap = nothing
             nav.active = false
         end
-        render!(list, v, ui, width, height, metrics)
+        render!(list, v, ui, width, height, metrics; panel!)
         export_requested!(v)
     end
 end

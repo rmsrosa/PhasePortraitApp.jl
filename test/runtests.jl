@@ -196,7 +196,7 @@ include("../apps/orbits.jl")
 end
 
 @testset "Editable equations and parameters" begin
-    counts = Dict("Duffing oscillator"=>3, "Nine equilibria"=>9)
+    counts = Dict("Duffing oscillator"=>3, "Nine equilibria"=>9, "Two-species populations"=>4)
     for example in EXAMPLES
         system = PlanarSystem(example.rhs)
         @test system.names == [p.name for p in example.params]
@@ -239,3 +239,33 @@ include("bifurcation.jl")
 include("stability.jl")
 
 include("manifolds.jl")
+
+@testset "Escaping trajectories and population dynamics" begin
+    cache = Cache()
+    system = PlanarSystem(EXAMPLES[6].rhs)
+    seeds = Point[(x,y) for x in (-1.5,1.5) for y in (-1.5,1.5)]
+    for direction in DIRECTIONS
+        p = Portrait(; system, direction, field=false, nullclines=false)
+        paths = layers!(cache, p, seeds).orbit
+        @test length(paths) == (direction == :both ? 8 : 4)
+        @test cache.truncated == Set(seeds)
+        @test paths === layers!(cache, p, seeds).orbit
+        for seed in seeds, path in cache.solutions[seed]
+            @test length(path) > 2 && all(validseed, path)
+            if first(path) == seed
+                @test abs(last(path)[2]) > p.bounds[4]
+                @test sign(last(path)[2]) == sign(seed[2])
+            else
+                @test last(path) == seed && abs(first(path)[1]) > p.bounds[2]
+            end
+        end
+    end
+    p = Portrait(; system, seed=(1.5,6.), bounds=(-8.,8.,-8.,8.))
+    @test last(only(layers!(cache, p).orbit))[2] > 8
+    layers!(cache, p, Point[])
+    @test isempty(cache.truncated)
+    ex = EXAMPLES[7]
+    @test all(p.lo < 0 < p.hi for p in ex.params)
+    model = with_parameters(PlanarSystem(ex.rhs), [-2.,1.,-3.,4.,-2.,-1.])
+    @test velocity(2.,3.,model) == (10.,33.)
+end

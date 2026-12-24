@@ -10,8 +10,11 @@ function smoke()
     ui = UIContext(atlas, input)
     list = DrawList(16384)
     fb = Framebuffer(1100, 800)
+    links = String[]
+    footer!(ui) = repository_button!(ui, url -> push!(links, url))
+    panel!(ui, v) = controls!(ui, v; footer!)
     function frame!(height=800f0)
-        render!(list, viewer, ui, 1100f0, height, AppMetrics())
+        render!(list, viewer, ui, 1100f0, height, AppMetrics(); panel!)
         clear!(fb, ui.theme.bg)
         execute!(fb, list, atlas)
         return copy(fb.pixels)
@@ -212,6 +215,8 @@ function smoke()
         end
     end
     scroll_controls(-12f0)
+    click_widget("repository")
+    @assert only(links) == "https://github.com/rmsrosa/PhasePortraitApp.jl"
     click_widget("final_time:-1")
     @assert viewer.final_time == 23
     click_widget("clear")
@@ -297,6 +302,18 @@ function smoke()
     @assert last(up.path)[2] ≈ 0.94 && last(down.path)[2] ≈ 0.06
     @assert !isempty(arrow_indices(up.path, plot_bounds(viewer)))
     @assert !isempty(arrow_indices(down.path, plot_bounds(viewer)))
+    scroll_controls(-20f0)
+    click_widget("hold_parameter")
+    diagram_click(0.25f0, -1.5f0)
+    @assert ed.hold_parameter && last(ed.seeds) == (-1.,-1.5)
+    pop!(ed.seeds)
+    frame!()
+    with_starts = frame!()
+    click_widget("show_starts")
+    @assert !viewer.show_starts && frame!() != with_starts
+    @assert last(diagram_orbits!(ed.model, ed.seeds)).path === down.path
+    click_widget("show_starts")
+    scroll_controls(20f0)
     click_widget("diagram_orbit")
     @assert !ed.trajectory && ed.field
     click_widget("diagram_orbit")
@@ -345,8 +362,8 @@ function smoke()
     @assert viewer.screen == 1 && viewer.system.rhs == ("x", "v-y")
     @assert viewer.bounds == old_bounds && viewer.seeds == old_seeds
     println("Bifurcation editor, parameter sweep and phase portrait restoration passed")
-    load_example!(viewer, last(EXAMPLES))
-    viewer.selection = length(EXAMPLES) + 1
+    load_example!(viewer, EXAMPLES[6])
+    viewer.selection = 7
     viewer.inputs = bound_buffers((-1.7,1.7,-1.7,1.7))
     viewer.seeds = Point[(0.3,0.6)]
     classic = frame!()
@@ -424,16 +441,24 @@ function smoke()
         ed.fixed[2] = TextBuffer("0.5")
         frame!()
         @assert isempty(critical_points!(ed.model))
-        for screen in (1,2), format in 1:3
+        @assert tikz_label("λ_1") == raw"\ensuremath{\lambda}\_1"
+        @assert tikz_label("Αβ") == raw"A\ensuremath{\beta}"
+        for screen in (1,2), format in 1:4
             viewer.screen = screen
             viewer.export_format = format
             name = save_figure(viewer, dir)
             file = joinpath(dir,name)
             @assert filesize(file) > 1000
+            if format == 4
+                tex = read(file, String)
+                @assert endswith(name, ".tex") && occursin(raw"\begin{tikzpicture}", tex)
+                @assert occursin(raw"\path[", tex) && occursin(raw"\end{document}", tex)
+                continue
+            end
             header = read(file)[1:4]
             @assert header == (codeunits("<?xm"), UInt8[137,80,78,71], codeunits("%PDF"))[format]
         end
-        @assert save_figure(viewer, dir) == "bifurcation-diagram-2.pdf"
+        @assert save_figure(viewer, dir) == "bifurcation-diagram-2.tex"
     end
     # The list scrolls independently in a short window, with Back pinned.
     viewer.examples_open = true
