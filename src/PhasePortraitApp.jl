@@ -115,19 +115,36 @@ end
 
 integration_error(err) = err isa Union{IntegrationFailure,DomainError,OverflowError,InexactError}
 
-function integrate(p, seed, backward=false)
+function integrate(p, seed, backward, truncated)
     duration = backward ? -p.final_time : p.final_time
     intervals = ceil(Int, clamp(p.final_time / 0.02, 1, 6000))
-    sol = try
+    # Near a finite-time escape the solver can stop before even the first
+    # save time. Keep accepted steps as a fallback, never rejected stages.
+    accepted = Point[seed]
+    path = try
         integrator = flow_integrator(p.system, seed, duration, intervals)
-        SciMLBase.solve!(integrator)
-        integrator.sol
+        while abs(integrator.t) < abs(duration)
+            previous = integrator.t
+            SciMLBase.step!(integrator)
+            integrator.t == previous && break
+            point = (integrator.u[1], integrator.u[2])
+            validseed(point) || break
+            length(accepted) < 6001 && push!(accepted, point)
+        end
+        sol = integrator.sol
+        if integrator.t == duration && all(u -> all(isfinite, u), sol.u)
+            Point[(u[1],u[2]) for u in sol.u]
+        elseif length(accepted) > 1 &&
+               sol.retcode in (SciMLBase.ReturnCode.Unstable, SciMLBase.ReturnCode.DtLessThanMin)
+            push!(truncated, seed)
+            accepted
+        else
+            return Path[]
+        end
     catch err
         integration_error(err) || rethrow()
         return Path[]
     end
-    SciMLBase.successful_retcode(sol) && all(u -> all(isfinite, u), sol.u) || return Path[]
-    path = Point[(u[1],u[2]) for u in sol.u]
     # Render every segment in increasing physical time, including its arrows.
     backward && reverse!(path)
     return Path[path]
@@ -188,13 +205,14 @@ end
 struct Cache
     orbit::Slot{Tuple{ModelKey,Float64,Path,Symbol},Vector{Path}}
     solutions::Dict{Point,Vector{Path}}
+    truncated::Set{Point}
     field::Slot{Tuple{ModelKey,Bounds,Int},Vector{Path}}
     curves::Slot{Tuple{ModelKey,Bounds},NTuple{2,Vector{Path}}}
     roots::Slot{Tuple{ModelKey,Bounds},Path}
     analysis::Slot{Tuple{ModelKey,Bounds},Vector{Linearization}}
     manifolds::Slot{Tuple{ModelKey,Bounds},Manifolds}
     Cache() = new(Slot{Tuple{ModelKey,Float64,Path,Symbol},Vector{Path}}(nothing, Path[]),
-                  Dict{Point,Vector{Path}}(),
+                  Dict{Point,Vector{Path}}(), Set{Point}(),
                   Slot{Tuple{ModelKey,Bounds,Int},Vector{Path}}(nothing, Path[]),
                   Slot{Tuple{ModelKey,Bounds},NTuple{2,Vector{Path}}}(nothing, (Path[],Path[])),
                   Slot{Tuple{ModelKey,Bounds},Path}(nothing, Point[]),
@@ -219,18 +237,20 @@ function orbits!(cache, p, seeds)
     old = slot.key
     if isnothing(old) || old[1] != modelkey(p) || old[2] != p.final_time || old[4] != p.direction
         empty!(cache.solutions)
+        empty!(cache.truncated)
     elseif old[3] == seeds
         return slot.value
     else
         active = Set(seeds)
+        filter!(seed -> seed in active, cache.truncated)
         filter!(pair -> first(pair) in active, cache.solutions)
     end
     paths = Path[]
     for seed in seeds
         solution = get!(cache.solutions, seed) do
             parts = Path[]
-            p.direction != :forward && append!(parts, integrate(p, seed, true))
-            p.direction != :backward && append!(parts, integrate(p, seed, false))
+            p.direction != :forward && append!(parts, integrate(p, seed, true, cache.truncated))
+            p.direction != :backward && append!(parts, integrate(p, seed, false, cache.truncated))
             parts
         end
         append!(paths, solution)

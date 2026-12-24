@@ -102,5 +102,6 @@ for file in ("index.html", "host.js", "worker.js")
     cp(joinpath(@__DIR__, file), joinpath(OUT, file); force=true)
 end
 cp(joinpath(@__DIR__, "../gestures.js"), joinpath(OUT, "gestures.js"); force=true)
+cp(joinpath(@__DIR__, "../tikz.js"), joinpath(OUT, "tikz.js"); force=true)
 cp(joinpath(@__DIR__, "../export.js"), joinpath(OUT, "export.js"); force=true)
 end

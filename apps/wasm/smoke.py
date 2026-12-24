@@ -375,13 +375,13 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     assert up[1] < up[-1] and abs(up[-1]-0.94) < 0.01
     assert branch_at(up[0], 0.5, [159,164,255])
     scroll(1800)
-    page.mouse.click(170, 569)
+    page.mouse.click(170, 503)
     idle()
     assert abs(read()[1]-0.06) < 0.01 and read()[-2:] == up[:2]
-    page.mouse.click(280, 569)
+    page.mouse.click(280, 503)
     idle()
     assert abs(read()[1]-0.06) < 0.01 and read()[-2:] == up[-2:]
-    page.mouse.click(65, 569)
+    page.mouse.click(65, 503)
     idle()
     scroll(-2000)
     assert read() == up
@@ -391,6 +391,27 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     assert canvas.get_attribute("data-orbits") == "2"
     assert down[1] > down[-1] and abs(down[-1]-0.06) < 0.01
     assert branch_at(down[0], 1, [189,222,96])
+    scroll(2000)
+    page.mouse.click(34, 624)  # Hold parameter
+    idle()
+    page.mouse.click(rect["left"] + rect["width"]*0.7, rect["top"] + rect["height"]*0.28)
+    idle()
+    assert read()[0] == down[0] and read()[1] != down[1]
+    down = read()
+
+    def start_dots():
+        with page.expect_download() as svg:
+            page.mouse.click(120, 758)
+            idle()
+        return ET.parse(svg.value.path()).findall(".//{*}circle[@r='5']")
+
+    assert start_dots()
+    page.mouse.click(34, 657)  # Show starting points
+    idle()
+    assert not start_dots() and read() == down
+    page.mouse.click(34, 657)
+    idle()
+    scroll(-2000)
     page.mouse.click(34, 619)
     idle()
     assert not read()
@@ -446,6 +467,10 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     page.touchscreen.tap(rect["left"] + rect["width"]/2, rect["top"] + rect["height"]/2)
     idle()
     assert read() == orbit
+    # The cubic flow escapes before the final time in this corner.
+    page.mouse.click(rect["left"] + rect["width"]*0.875, rect["top"] + rect["height"]*0.125)
+    idle()
+    assert len(read()) > 4 and read()[-1] > 2
     page.mouse.click(290, 77)  # Monochrome
     idle()
     assert branch_at(1, 0, [22, 22, 22])
@@ -469,7 +494,7 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     scroll(2000)
 
     def export_click(fmt):
-        page.mouse.click({"SVG": 125, "PNG": 194, "PDF": 263}[fmt], 758)
+        page.mouse.click({"SVG": 120, "PNG": 179, "PDF": 238, "TikZ": 297}[fmt], 758)
         idle()
 
     check_exports(page, export_click, "bifurcation-diagram")
@@ -528,10 +553,12 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
             page.touchscreen.tap(panel["x"] + 90*scale, panel["y"] + 40*scale)
             idle()
         else:
-            assert canvas.get_attribute("data-example") == "6"
+            assert canvas.get_attribute("data-example") == "7"
     tap_panel(114)
     tap_panel(114)  # Back to controls
-    assert field("x derivative").is_visible() and canvas.get_attribute("data-example") == "6"
+    assert field("x derivative").is_visible() and canvas.get_attribute("data-example") == "7"
+    assert parameters() == [2, 1, 0.5, 2, 0.5, 1]
+    assert field("x derivative").input_value() == "(λ-a*x-b*y)*x"
     # Inspect the rendered triangles, including tips coincident with samples.
     resize(1100, 800)
     page.mouse.click(260, 40)

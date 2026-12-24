@@ -1,4 +1,5 @@
 import Cairo
+include("tikz.jl")
 
 struct PrintFigure
     ctx::Cairo.CairoContext
@@ -60,28 +61,32 @@ end
 
 function save_figure(v, dir=pwd())
     format = v.export_format
-    ext = ("svg", "png", "pdf")[format]
+    ext = ("svg", "png", "pdf", "tex")[format]
     stem = v.screen == 1 ? "phase-portrait" : "bifurcation-diagram"
     # Complete the drawing in a temporary file before publishing it. Never
     # replace a previous figure if a user clicks the same button twice.
     file, io = mktemp(dir)
     close(io)
     try
-        surface = format == 1 ? Cairo.CairoSVGSurface(file, 800, 800) :
-                  format == 2 ? Cairo.CairoRGBSurface(2400, 2400) :
-                                Cairo.CairoPDFSurface(file, 800, 800)
-        try
-            ctx = Cairo.CairoContext(surface)
-            Cairo.set_line_cap(ctx, 1)
-            format == 2 && Cairo.scale(ctx, 3, 3)
-            draw_figure!(PrintFigure(ctx), v)
-            if format == 2
-                iszero(Cairo.write_to_png(surface, file)) || error("PNG export failed")
+        if format == 4
+            open(io -> write_tikz(io, v), file, "w")
+        else
+            surface = format == 1 ? Cairo.CairoSVGSurface(file, 800, 800) :
+                      format == 2 ? Cairo.CairoRGBSurface(2400, 2400) :
+                                    Cairo.CairoPDFSurface(file, 800, 800)
+            try
+                ctx = Cairo.CairoContext(surface)
+                Cairo.set_line_cap(ctx, 1)
+                format == 2 && Cairo.scale(ctx, 3, 3)
+                draw_figure!(PrintFigure(ctx), v)
+                if format == 2
+                    iszero(Cairo.write_to_png(surface, file)) || error("PNG export failed")
+                end
+            finally
+                Cairo.finish(surface)
             end
-        finally
-            Cairo.finish(surface)
+            iszero(Cairo.status(surface)) && filesize(file) > 0 || error("Figure export failed")
         end
-        iszero(Cairo.status(surface)) && filesize(file) > 0 || error("Figure export failed")
         name = "$stem.$ext"
         index = 1
         while ispath(joinpath(dir, name))
