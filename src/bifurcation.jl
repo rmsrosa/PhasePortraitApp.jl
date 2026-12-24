@@ -79,7 +79,7 @@ function Bifurcation(rhs::String=first(BIFURCATIONS).rhs, previous=nothing)
     sweep = 1
     for (i, name) in enumerate(names)
         if rhs == QUORUM_RHS
-            p = Parameter(name, name == "a" ? 0.5 : 1.0, 0., 3.)
+            p = Parameter(name, name == "a" ? 0.05 : 1.0, 0., 3.)
         else
             initial = rhs == IMPERFECT_RHS && name == "a" ? 0.25 : 1.0
             p = Parameter(name, initial, -2., 2.)

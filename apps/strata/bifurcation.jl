@@ -49,15 +49,6 @@ function apply_scalar!(ed)
 end
 
 function diagram_controls!(ui, ed, input!::F, style) where {F}
-    selected = ui_dropdown!(ui, widget_id("scalar_examples"), ed.selected, DIAGRAM_OPTIONS; width=272f0)
-    if selected != ed.selected
-        ed.selected = selected
-        if selected > 1
-            ed.model = Bifurcation(BIFURCATIONS[selected-1].rhs)
-            ed.equation = TextBuffer(ed.model.rhs; capacity=1024)
-            refresh_diagram!(ed)
-        end
-    end
     begin_hstack!(ui; height=32f0, gap=4f0)
     ui_label!(ui, "x' =")
     input!(ui, widget_id("scalar_rhs"), ed.equation; width=234f0, height=32f0)

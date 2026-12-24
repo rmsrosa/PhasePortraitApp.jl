@@ -16,6 +16,7 @@ include("bifurcation.jl")
 
 Base.@kwdef mutable struct Viewer
     screen::Int32 = 1
+    examples_open::Bool = false
     style::Int32 = 1
     inspected::Point = (NaN,NaN)
     arrow_count::Int = 3
@@ -120,11 +121,6 @@ function apply_equations!(v)
 end
 
 function editor!(ui, v, input!)
-    selected = ui_dropdown!(ui, widget_id("examples"), v.selection, OPTIONS; width=272f0)
-    if selected != v.selection
-        v.selection = selected
-        selected > 1 && load_example!(v, EXAMPLES[selected-1])
-    end
     for (i, axis) in enumerate(("x", "y"))
         begin_hstack!(ui; height=32f0, gap=4f0)
         ui_label!(ui, "$axis' =")
@@ -150,14 +146,60 @@ function limits_row!(ui, inputs, i, name, key, input!::F) where {F}
     end_container!(ui)
 end
 
+# Give the list its own scroll region. Strata's dropdown popup extends outside
+# the controls canvas on short screens and does not scroll the options.
+function example_list!(ui, v)
+    planar = v.screen == 1
+    options = planar ? OPTIONS : DIAGRAM_OPTIONS
+    current = planar ? v.selection : v.diagram.selected
+    if ui_button!(ui, widget_id("close_examples"), "Back to controls";
+                  icon=ICON_CHEVRON_LEFT, variant=VARIANT_SECONDARY, height=36f0) ||
+       ui.input.last_key == Strata.KEY_ESCAPE
+        v.examples_open = false
+    end
+    list_id = planar ? widget_id("portrait_list") : widget_id("diagram_list")
+    begin_scroll!(ui, list_id; gap=4f0, padding=Edges(4f0))
+    for (i, name) in enumerate(options)
+        variant = i == current ? VARIANT_PRIMARY : VARIANT_SECONDARY
+        if ui_button!(ui, widget_id("example_$i"), name; height=44f0, variant, text_align=TEXT_START)
+            v.examples_open = false
+            i == current && continue
+            if planar
+                v.selection = Int32(i)
+                i > 1 && load_example!(v, EXAMPLES[i-1])
+            else
+                ed = v.diagram
+                ed.selected = Int32(i)
+                if i > 1
+                    ed.model = Bifurcation(BIFURCATIONS[i-1].rhs)
+                    ed.equation = TextBuffer(ed.model.rhs; capacity=1024)
+                    refresh_diagram!(ed)
+                end
+            end
+        end
+    end
+    end_scroll!(ui)
+end
+
 function controls!(ui, v, input!::F = ui_text_input!; height=0f0) where {F}
     begin_vstack!(ui; width=344f0, height, gap=4f0, padding=Edges(10f0))
     push_style!(ui; font_sm=13f0)
+    previous_screen = v.screen
     v.screen = ui_segmented!(ui, widget_id("view_mode"), VIEWS, v.screen;
                              height=ui.theme.panel_header_h - 4f0)
     v.style = ui_segmented!(ui, widget_id("plot_style"), PLOT_STYLES, v.style; height=30f0)
     pop_style!(ui)
+    previous_screen == v.screen || (v.examples_open = false)
+    if v.examples_open
+        example_list!(ui, v)
+        end_container!(ui)
+        return
+    end
     begin_scroll!(ui, scroll_id(v); gap=5f0, padding=Edges(4f0))
+    id = v.screen == 1 ? widget_id("examples") : widget_id("scalar_examples")
+    name = v.screen == 1 ? OPTIONS[v.selection] : DIAGRAM_OPTIONS[v.diagram.selected]
+    v.examples_open = ui_button!(ui, id, name; icon=ICON_CHEVRON_DOWN, height=36f0,
+                                 variant=VARIANT_SECONDARY, text_align=TEXT_START)
     if v.screen == 1
         portrait_controls!(ui, v, input!)
     else

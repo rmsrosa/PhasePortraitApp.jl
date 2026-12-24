@@ -10,8 +10,8 @@ function smoke()
     ui = UIContext(atlas, input)
     list = DrawList(16384)
     fb = Framebuffer(1100, 800)
-    function frame!()
-        render!(list, viewer, ui, 1100f0, 800f0, AppMetrics())
+    function frame!(height=800f0)
+        render!(list, viewer, ui, 1100f0, height, AppMetrics())
         clear!(fb, ui.theme.bg)
         execute!(fb, list, atlas)
         return copy(fb.pixels)
@@ -236,12 +236,9 @@ function smoke()
     @assert length(viewer.cache.orbit.value) == 1
     scroll_controls(12f0)
     click_widget("examples")
-    menu = widget_rect(ui, widget_id("examples"))
-    # Fourth entry in the Strata popup (4 px gap, 4 px padding, 30 px rows).
-    input.mouse_y = menu.y + menu.h + 8f0 + 3.5f0 * 30f0
-    input.mouse_clicked = true
-    frame!()
-    input.mouse_clicked = false
+    @assert viewer.examples_open
+    click_widget("example_4")
+    @assert !viewer.examples_open
     frame!()
     @assert length(viewer.settings) == 3
     @assert length(viewer.cache.roots.value) == 3
@@ -313,11 +310,9 @@ function smoke()
     diagram_click(1f0, -0.25f0)
     println("Vertical field, forward arrows and diagram orbit controls passed")
     click_widget("scalar_examples")
-    menu = widget_rect(ui, widget_id("scalar_examples"))
-    input.mouse_y = menu.y + menu.h + 8f0 + 2.5f0 * 30f0
-    input.mouse_clicked = true
-    frame!()
-    input.mouse_clicked = false
+    @assert viewer.examples_open
+    click_widget("example_3")
+    @assert !viewer.examples_open
     @assert frame!() != diagram_image
     @assert ed.model.rhs == "λ-x^2" && isempty(ed.seeds)
     ed.equation = TextBuffer("a*x-b")
@@ -417,11 +412,11 @@ function smoke()
         ed.show_slice = false
         refresh_diagram!(ed)
         frame!()
-        @assert ed.model.sweep == 1 && text_buffer_string(ed.fixed[2]) == "0.5"
-        @assert isempty(critical_points!(ed.model))
-        ed.fixed[2] = TextBuffer("0.05")
-        frame!()
+        @assert ed.model.sweep == 1 && text_buffer_string(ed.fixed[2]) == "0.05"
         @assert length(critical_points!(ed.model)) == 2
+        ed.fixed[2] = TextBuffer("0.5")
+        frame!()
+        @assert isempty(critical_points!(ed.model))
         for screen in (1,2), format in 1:3
             viewer.screen = screen
             viewer.export_format = format
@@ -433,6 +428,24 @@ function smoke()
         end
         @assert save_figure(viewer, dir) == "bifurcation-diagram-2.pdf"
     end
+    # The list scrolls independently in a short window, with Back pinned.
+    viewer.examples_open = true
+    frame!(330f0)
+    frame!(330f0)
+    last_row() = widget_rect(ui, widget_id("example_$(length(DIAGRAM_OPTIONS))"))
+    back = widget_rect(ui, widget_id("close_examples"))
+    @assert last_row().y > 330
+    input.mouse_x, input.mouse_y = 160f0, 180f0
+    input.wheel_y = -20f0
+    frame!(330f0)
+    input.wheel_y = 0f0
+    frame!(330f0)
+    @assert back == widget_rect(ui, widget_id("close_examples"))
+    @assert back.y + back.h < last_row().y < 330 - last_row().h
+    input.mouse_y = last_row().y + last_row().h/2
+    input.mouse_clicked = true
+    frame!(330f0)
+    @assert !viewer.examples_open && ed.selected == length(DIAGRAM_OPTIONS)
     println("Strata CPU rendering, selection, visibility and bounds passed")
     return initial
 end

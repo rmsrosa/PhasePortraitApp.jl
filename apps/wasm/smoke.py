@@ -85,12 +85,16 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
         page.mouse.click(box["x"] + box["width"] + 14, box["y"] + (9 if up else 27))
         idle()
 
-    def select_example(index, defaults):
+    def choose_example(index):
         scroll(-2000)
         page.mouse.click(170, 114)
         page.wait_for_selector("#fields[hidden]", state="attached")
-        # The first row is Custom system, followed by the examples.
-        page.mouse.click(170, 159 + 30 * index)
+        # First row is Custom, followed by 44 px buttons with 4 px gaps.
+        page.mouse.click(170, 162 + 48 * index)
+        idle()
+
+    def select_example(index, defaults):
+        choose_example(index)
         page.wait_for_selector(f'canvas[data-example="{index}"][data-idle="true"]')
         assert parameters() == defaults, (index, parameters())
 
@@ -279,16 +283,19 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     assert abs(rect["y"] - panel["y"] - 141 * panel["width"]/360) < 1
     # Playwright's portable touchscreen API supports taps only. Chromium
     # also accepts a swipe starting over an HTML field above the canvas.
-    if browser.browser_type.name == "chromium":
+    def swipe_up(x, y, distance):
         session = page.context.new_cdp_session(page)
         for i in range(6):
             session.send("Input.dispatchTouchEvent", {
                 "type": "touchStart" if i == 0 else "touchMove",
-                "touchPoints": [{"x": rect["x"] + 15, "y": rect["y"] + 15 - 15*i}],
+                "touchPoints": [{"x": x, "y": y - distance*i/5}],
             })
         session.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
         session.detach()
         idle()
+
+    if browser.browser_type.name == "chromium":
+        swipe_up(rect["x"] + 15, rect["y"] + 15, 75)
         assert box.bounding_box()["y"] < rect["y"] - 40
         scroll(-2000)
     box.fill("y+")
@@ -395,10 +402,7 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     page.mouse.click(145, 712)
     idle()
     assert not read()
-    page.mouse.click(170, 114)
-    page.wait_for_selector("#fields[hidden]", state="attached")
-    page.mouse.click(170, 219)
-    idle()
+    choose_example(2)
     assert field("Scalar derivative").input_value() == "λ-x^2"
     assert branch_at(1, -1, unstable)
     edit("Scalar derivative", "a*x-b")
@@ -447,10 +451,7 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     page.mouse.click(260, 40)
     field("Scalar derivative").wait_for()
     idle()
-    page.mouse.click(170, 114)
-    page.wait_for_selector("#fields[hidden]", state="attached")
-    page.mouse.click(170, 309)
-    idle()
+    choose_example(5)
     assert field("Scalar derivative").input_value() == "λ*x+x^3-x^5"
     assert branch_at(1, 1.272, [22, 22, 22])
     # Just above the solid branch, only the filled slice marker has ink.
@@ -458,14 +459,11 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     page.mouse.click(34, 500)  # Parameter slice at zero
     idle()
     assert branch_at(0, 1.03, [22, 22, 22])
-    page.mouse.click(170, 114)
-    page.wait_for_selector("#fields[hidden]", state="attached")
-    page.mouse.click(170, 369)
-    idle()
+    choose_example(7)
     assert field("Scalar derivative").input_value() == "ρ*(a+x^2/(1+x^2))-x"
-    assert field("Fixed a").input_value() == "0.5"
-    edit("Fixed a", "0.05")
     assert field("Fixed a").input_value() == "0.05"
+    edit("Fixed a", "0.5")
+    assert field("Fixed a").input_value() == "0.5"
     assert canvas.evaluate("c => c.bounds") == [0, 3, 0, 3]
     scroll(2000)
 
@@ -474,11 +472,7 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
         idle()
 
     check_exports(page, export_click, "bifurcation-diagram")
-    scroll(-2000)
-    page.mouse.click(170, 114)
-    page.wait_for_selector("#fields[hidden]", state="attached")
-    page.mouse.click(170, 399)
-    idle()
+    choose_example(8)
     assert field("Scalar derivative").input_value() == "λ*x^3-x"
     assert canvas.evaluate("c => c.bounds") == [-2, 2, -6, 6]
     # Manifold layers remain independent of the orbit controls.
@@ -501,6 +495,42 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     page.mouse.click(34, time_y - 81)
     idle()
     assert not branch_at(0, 1, [104, 196, 255])
+    # On a short phone the final row in each list starts below the panel.
+    # Swiping over buttons must scroll only the list, without selecting a row.
+    page.mouse.click(260, 40)
+    idle()
+    choose_example(1)
+    _, panel = resize(320, 568)
+    scale = panel["width"]/360
+    height = sidebar.evaluate("c => c.height")
+    center = panel["x"] + 170*scale
+
+    def tap_panel(y):
+        page.touchscreen.tap(center, panel["y"] + y*scale)
+        idle()
+
+    for label in ("Scalar derivative", "x derivative"):
+        scroll(-2000)
+        original = field(label).bounding_box()["y"]
+        tap_panel(114)
+        assert page.locator("#fields").is_hidden()
+        if browser.browser_type.name == "chromium":
+            for _ in range(3):
+                swipe_up(center, panel["y"] + 282*scale, 138*scale)
+        else:
+            scroll(2000)
+        assert page.locator("#fields").is_hidden()
+        tap_panel(height - 48)
+        assert abs(field(label).bounding_box()["y"] - original) < 1
+        if label == "Scalar derivative":
+            assert field(label).input_value() == "λ*x^3-x"
+            page.touchscreen.tap(panel["x"] + 90*scale, panel["y"] + 40*scale)
+            idle()
+        else:
+            assert canvas.get_attribute("data-example") == "6"
+    tap_panel(114)
+    tap_panel(114)  # Back to controls
+    assert field("x derivative").is_visible() and canvas.get_attribute("data-example") == "6"
     assert not errors, errors
     browser.close()
 
