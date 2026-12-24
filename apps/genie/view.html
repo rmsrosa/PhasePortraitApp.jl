@@ -75,7 +75,7 @@
       </select>
       <h3>Arrow placement</h3>
       <select aria-label="Arrow placement" :value="arrow_mode || (plot_style === 1 ? 1 : 2)"
-              v-on:change="arrow_mode = Number($event.target.value)">
+              v-on:change="e => arrow_mode = Number(e.target.value)">
         <option :value="1">Spread</option>
         <option :value="2">Arc length</option>
         <option :value="3">End only</option>
@@ -148,7 +148,7 @@
         <b style="color:var(--dx,#099384)">x′</b> / <b style="color:var(--dy,#dc762b)">y′</b></label>
       <h3>Arrow placement</h3>
       <select aria-label="Arrow placement" :value="arrow_mode || (plot_style === 1 ? 1 : 2)"
-              v-on:change="arrow_mode = Number($event.target.value)">
+              v-on:change="e => arrow_mode = Number(e.target.value)">
         <option :value="1">Spread</option>
         <option :value="2">Arc length</option>
         <option :value="3">End only</option>
