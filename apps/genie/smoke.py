@@ -281,6 +281,7 @@ with sync_playwright() as playwright:
     box = plot.bounding_box()
     plot.click(position={"x": box["width"]*0.75, "y": box["height"]*0.3125})
     check("g.data.some(t => t.name === 'Orbit' && t.y.at(-2) > 4)")
+    corner_x = plot.evaluate("el => el.closest('.js-plotly-plot').data.at(-2).x[0]")
     page.select_option("#examples", "7")
     page.get_by_role("heading", name="Two-species populations").wait_for()
     assert page.locator(".parameter").count() == 6
@@ -316,8 +317,8 @@ with sync_playwright() as playwright:
     check("g.data[3].name === 'Orbit' && g.data[3].x.length === 52")
     direction = page.get_by_label("Integration direction")
     direction.select_option(label="Backward")
-    check("g.data[3].name === 'Orbit' && Math.abs(g.data[3].x[0]-2/Math.E) < 1e-5")
-    check("g.data[3].x.at(-2) === 2 && g.data[4].x[1] > g.data[4].x[0]")
+    check(f"g.data[3].name === 'Orbit' && Math.abs(g.data[3].x[0]-{corner_x}/Math.E) < 1e-5")
+    check(f"g.data[3].x.at(-2) === {corner_x} && g.data[4].x[1] > g.data[4].x[0]")
     direction.select_option(label="Both")
     check("g.data.filter(t => t.name === 'Orbit').length === 2")
     check("g.data[3].line.color === g.data[4].line.color && g.data.at(-2).x.length === 1")
