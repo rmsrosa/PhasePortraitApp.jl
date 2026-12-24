@@ -9,6 +9,9 @@ Both views support [forward, backward and two-sided orbits](../../README.md#inte
 In a phase portrait you can also toggle the [stable and unstable saddle
 manifolds](../../README.md#saddle-manifolds) independently.
 
+Tap the current example in either view to open a scrollable list. Swipe up
+to reach the last entry or tap **Back to controls** to cancel.
+
 In **Phase portrait**, choose an example or edit either equation directly. Try `y` and `-κ*x-b*y`
 to explore a damped oscillator with two adjustable parameters. Press Enter,
 Tab or click outside the field to apply an edit. Invalid input keeps the last
@@ -90,7 +93,7 @@ python check_probes.py
 The smoke test serves only the built files under `/PhasePortraitApp.jl/`.
 It checks for requests outside that prefix and WebSockets, shuts down HTTP,
 takes the browser offline, exercises the canvas and collects trajectory samples.
-The test selects all five systems from the Strata menu, changes each Duffing
+The test selects all six systems from the Strata menu, changes each Duffing
 slider separately, and switches between systems with the same parameter
 values. It also edits custom equations, checks parameter discovery and
 reordering, tries invalid input, scrolls the panel and exercises the stepper

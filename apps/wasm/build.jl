@@ -32,8 +32,10 @@ function frame(b::Browser, x::Float32, y::Float32, flags::Int32, wheel::Float32,
     input.mouse_down = (flags & 1) != 0
     input.mouse_clicked = (flags & 2) != 0
     panel!(ui, v) = browser_controls!(ui, v, panel_height)
+    # A selection closes the list for the next frame while this frame still draws it.
+    list_visible = b.viewer.examples_open
     render!(b.list, b.viewer, b.ui, 1100f0, 800f0, AppMetrics(); panel!)
-    publish_fields(b)
+    publish_fields(b, list_visible)
     publish_figure(b.viewer)
     clear!(b.fb, b.ui.theme.bg)
     execute!(b.fb, b.list, b.ui.atlas)

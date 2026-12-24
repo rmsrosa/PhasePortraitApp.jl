@@ -65,15 +65,17 @@ end
 navigate(b::Browser, kx::Float64, ky::Float64, dx::Float64, dy::Float64) =
     navigate!(b.viewer, kx, ky, dx, dy)
 
-function publish_fields(b)
+function publish_fields(b, list_visible)
     ui, v = b.ui, b.viewer
     clip = widget_rect(ui, scroll_id(v))
     bounds = plot_bounds(v)
+    overlays = list_visible ? Int32(1) : ui.overlays.count
     ccall((:panel, "editor"), Cvoid, (Float32, Float32, Int32, Float64, Float64, Float64, Float64, Float64),
-          clip.y, clip.h, ui.overlays.count, bounds[1], bounds[2], bounds[3], bounds[4], v.final_time)
+          clip.y, clip.h, overlays, bounds[1], bounds[2], bounds[3], bounds[4], v.final_time)
     box = viewport(widget_rect(ui, CANVAS), v)
     ccall((:plot, "editor"), Cvoid, (Float32, Float32, Float32, Float32, Int32),
           box.x, box.y, box.w, box.h, Int32(equal_units(v)))
+    list_visible && return nothing
     if v.screen == 2
         ed = v.diagram
         sweep = ed.model.sweep

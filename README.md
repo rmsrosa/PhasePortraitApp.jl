@@ -64,6 +64,10 @@ published version can lag behind this checkout.
 
 ## Choosing or editing a system
 
+In the browser prototype and Strata, tap or click the current example to see
+the list for that view. Swipe up or scroll down for more examples. Choose
+**Back to controls** to close the list without changing the system.
+
 Load the Van der Pol oscillator, damped pendulum, Duffing oscillator, Hopf
 normal form, linear saddle or **Nine equilibria** from the menu. Each example loads its own
 parameter defaults. The axes, starting points and integration time stay in place.
