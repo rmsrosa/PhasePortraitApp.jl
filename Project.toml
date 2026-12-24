@@ -1,6 +1,6 @@
 name = "PhasePortraitApp"
 uuid = "2be037ca-d1c8-4bc1-b6f9-bedae26a1676"
-version = "0.4.0"
+version = "0.5.0"
 
 [deps]
 Contour = "d38c429a-6771-53c6-b99e-75d170b6e991"
