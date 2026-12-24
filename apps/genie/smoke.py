@@ -7,6 +7,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from gesture_smoke import check_gestures
+from export_smoke import check_exports
 
 
 with sync_playwright() as playwright:
@@ -178,6 +179,10 @@ with sync_playwright() as playwright:
     def start(p, x):
         plot.click(position={"x": (p+2)*rect["width"]/4, "y": (2-x)*rect["height"]/4})
 
+    check("g.layout.annotations[0].text === 'PF'")
+    start(0, 0)
+    page.locator("#inspection").filter(has_text="Supercritical pitchfork").wait_for()
+    check("!g.data.some(t => t.name === 'Start')")
     start(1, 0.25)
     check("g.data[4]?.name === 'Orbit' && g.data[4].x.slice(0,-1).every(p => Math.abs(p-1)<0.02)")
     check("g.data[4].y.at(-2) > 0.91 && g.data[4].y.at(-2) < 0.97")
@@ -258,13 +263,29 @@ with sync_playwright() as playwright:
     panel.get_by_label("Slice position").fill("0.475")
     check("g.data.some(t => t.name === 'stable' && t.x.length === 3)")
     check("g.data.some(t => t.name === 'unstable' && t.x.length === 2)")
+    check("g.layout.annotations.length === 3")
+    page.get_by_label("Bifurcation examples").select_option(label="Quorum sensing")
+    check("g.layout.xaxis.title.text === 'ρ' && !g.layout.annotations?.length")
+    assert panel.get_by_label("Fixed a", exact=True).input_value() == "0.5"
+    edit("Fixed a", "0.05")
+    check("g.layout.xaxis.title.text === 'ρ' && g.layout.annotations?.length === 2")
+    check("g.layout.annotations.every(a => a.text === 'SN' && a.x > 0)")
+    check("g.layout.xaxis.range.join() === '0,3' && g.layout.yaxis.range.join() === '0,3'")
+    check_exports(page, lambda fmt: page.locator(f'[data-format="{fmt}"]').click(), "bifurcation-diagram")
+    page.get_by_label("Bifurcation examples").select_option(label="Bifurcation from infinity")
+    check("g.layout.annotations[0]?.text.includes('infinity')")
+    check("g.layout.yaxis.range.join() === '-6,6'")
     style.select_option(label="Monochrome")
     check("g.data.some(t => t.name === 'Stable' && t.line?.color === 'rgb(22,22,22)')")
     style.select_option(label="Classic")
     check("g.data[0].name === 'Stable' && g.data[0].mode === 'markers'")
     page.get_by_role("button", name="Phase portrait").click()
     page.select_option("#examples", "5")
+    # Wait for the example redraw before editing the next field.
+    page.get_by_role("heading", name="Linear saddle").wait_for()
+    check("g.data.at(-1).name === 'Fixed point' && g.data.at(-1).x.length === 1")
     edit("Final time", "1")
+    check("g.data[3].name === 'Orbit' && g.data[3].x.length === 52")
     direction = page.get_by_label("Integration direction")
     direction.select_option(label="Backward")
     check("g.data[3].name === 'Orbit' && Math.abs(g.data[3].x[0]-2/Math.E) < 1e-5")

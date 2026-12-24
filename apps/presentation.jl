@@ -55,3 +55,13 @@ function manifold_message(m)
     isempty(m.stable) && isempty(m.unstable) && return "No saddles in view."
     return ""
 end
+
+critical_code(k) = k == :fold ? "SN" : k == :transcritical ? "TC" : "PF"
+function critical_label(e)
+    kind = e.kind == :fold ? "Saddle-node" :
+           e.kind == :transcritical ? "Transcritical" :
+           e.kind == :supercritical ? "Supercritical pitchfork" : "Subcritical pitchfork"
+    return kind * "  " * string(round.(e.point; sigdigits=6))
+end
+
+semistable(e) = e.kind == :fold || e.kind == :transcritical

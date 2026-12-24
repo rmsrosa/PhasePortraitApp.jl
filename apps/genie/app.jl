@@ -112,6 +112,35 @@ function figure_for(s, p, seeds, cache, opts, manifolds, visible, colors)
     return Dict{String,Any}("data"=>data, "layout"=>layout)
 end
 
+function diagram_labels(model, opts)
+    shapes, annotations = Any[], Any[]
+    a,b,c,d = diagram_bounds(model)
+    p = infinity_parameter(model)
+    if !isnothing(p) && a <= p <= b
+        push!(shapes, (; type="line", x0=p, x1=p, y0=c, y1=d,
+                        line=(color=opts.accent, width=1.5, dash="dash")))
+        push!(annotations, (; x=p, y=d, text="From infinity at λ = 0", showarrow=false,
+                             xanchor=p > a+(b-a)/2 ? "right" : "left", yanchor="top",
+                             bgcolor=opts.paper, font=(color=opts.ink, size=14)))
+    end
+    for event in critical_points!(model)
+        p,x = event.point
+        if semistable(event)
+            push!(shapes, (; type="circle", xanchor=p, yanchor=x, xsizemode="pixel", ysizemode="pixel",
+                            x0=-6, x1=6, y0=-6, y1=6, fillcolor=opts.paper, line=(color=opts.ink,width=2)),
+                  saddle_shape(event.point, opts.ink))
+        else
+            push!(shapes, (; type="path", xanchor=p, yanchor=x, xsizemode="pixel", ysizemode="pixel",
+                            path="M -7,0 L 0,7 L 7,0 L 0,-7 Z", fillcolor=opts.accent, line=(width=0,)))
+        end
+        push!(annotations, (; x=p, y=x, text=critical_code(event.kind), hovertext=critical_label(event),
+                             showarrow=false, xshift=p>a+0.9*(b-a) ? -21 : 21,
+                             yshift=x>c+0.9*(d-c) ? -17 : 17,
+                             bgcolor=opts.paper, font=(color=opts.ink, size=14)))
+    end
+    return shapes, annotations
+end
+
 function diagram_figure(model, d, field, orbits, seeds, opts, slice)
     a, b, c, e = diagram_bounds(model)
     name = model.settings[model.sweep].name
@@ -148,7 +177,8 @@ function diagram_figure(model, d, field, orbits, seeds, opts, slice)
     end
     axis(lo, hi, label) = (; range=[lo,hi], title=(text=label,), fixedrange=true,
                              gridcolor="#e3ebf0", zerolinecolor="#8399aa")
-    layout = (; xaxis=axis(a,b,name), yaxis=axis(c,e,"x"), margin=(l=56,r=25,t=20,b=52),
+    shapes, annotations = diagram_labels(model, opts)
+    layout = (; shapes, annotations, xaxis=axis(a,b,name), yaxis=axis(c,e,"x"), margin=(l=56,r=25,t=20,b=52),
               plot_bgcolor=opts.paper, showlegend=false, hovermode="closest", dragmode=false, autosize=true)
     return Dict{String,Any}("data"=>data, "layout"=>layout)
 end
@@ -290,6 +320,9 @@ end
         else
             return
         end
+        # Clearing starts triggers a synchronous redraw. Install the new
+        # limits first so the previous example cannot overwrite them.
+        scalar_inputs = diagram_fields(scalar)
         if action != "apply" || scalar.rhs != previous_rhs
             diagram_starts = Float64[]
         end
@@ -297,7 +330,6 @@ end
         scalar_rhs = scalar.rhs
         scalar_names = [p.name for p in scalar.settings]
         sweep_index = scalar.sweep
-        scalar_inputs = diagram_fields(scalar)
         diagram_revision += 1
     end
 
@@ -419,6 +451,19 @@ params.addEventListener('click', e => {
 })
 const chart = document.querySelector('#chart')
 const cursor = document.querySelector('#cursor')
+document.querySelector('#figure-actions').addEventListener('click', async e => {
+  const format = e.target.dataset.format
+  if (!format) return
+  const graph = chart.querySelector('.js-plotly-plot')
+  const name = this.diagram_mode ? 'bifurcation-diagram' : 'phase-portrait'
+  try {
+    const url = await Plotly.toImage(graph, {format:'svg', width:800, height:800})
+    await exportFigure(await (await fetch(url)).text(), format, name)
+  } catch (err) {
+    console.error(err)
+    alert('Could not export the figure.')
+  }
+})
 function coordinates(e) {
   const g = chart.querySelector('.js-plotly-plot')
   if (!g?._fullLayout) return
@@ -434,6 +479,17 @@ const selectSeed = e => {
   const point = coordinates(e)
   if (!point) return
   if (this.diagram_mode) {
+    const g = chart.querySelector('.js-plotly-plot')
+    const {xaxis:x, yaxis:y} = g._fullLayout
+    for (const a of g.layout.annotations || []) {
+      if (!a.hovertext) continue
+      const dx = x.d2p(point[0])-x.d2p(a.x), dy = y.d2p(point[1])-y.d2p(a.y)
+      if (Math.hypot(dx,dy)<=10 || Math.hypot(dx-a.xshift,dy+a.yshift)<=14) {
+        inspection.textContent = a.hovertext
+        return
+      }
+    }
+    inspection.textContent = ''
     this.diagram_starts = [...(this.diagram_multiple ? this.diagram_starts : []), ...point]
   } else {
     const g = chart.querySelector('.js-plotly-plot')
@@ -516,7 +572,8 @@ end
 const page_layout = DEFAULT_LAYOUT(;
     title="PhasePortraitApp.jl $APP_VERSION", include_themes=false, footer="",
     meta=Dict("viewport"=>"width=device-width, initial-scale=1"),
-    head_content=["<script>" * read(joinpath(@__DIR__, "../gestures.js"), String) * "</script>",
+    head_content=["<script>" * read(joinpath(@__DIR__, "../export.js"), String) * "</script>",
+                  "<script>" * read(joinpath(@__DIR__, "../gestures.js"), String) * "</script>",
                   "<link rel='icon' href='data:,'><style>" *
                  read(joinpath(@__DIR__, "style.css"), String) * "</style>"])
 @page("/", ui, model=Explorer, layout=page_layout)

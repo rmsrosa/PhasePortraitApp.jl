@@ -139,5 +139,6 @@ function desktop_renderer(nav)
             nav.active = false
         end
         render!(list, v, ui, width, height, metrics)
+        export_requested!(v)
     end
 end

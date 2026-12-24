@@ -1,4 +1,5 @@
 include("viewer.jl")
+include("figure.jl")
 include("gestures.jl")
 
 if abspath(PROGRAM_FILE) == @__FILE__

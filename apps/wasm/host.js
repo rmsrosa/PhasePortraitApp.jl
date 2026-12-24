@@ -66,6 +66,10 @@ worker.onmessage = ({data}) => {
   }
   plot = data.panel.plot;
   syncInputs(data.panel);
+  if (data.figure) {
+    const {svg, format, name} = data.figure;
+    exportFigure(svg, format, name).catch(() => alert('Could not export the figure.'));
+  }
   if (!frames) canvas.dataset.startup = performance.now() - started;
   status.hidden = true;
   canvas.dataset.frame = ++frames;

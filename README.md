@@ -166,6 +166,74 @@ or otherwise ambiguous slope. These points can include bifurcations but
 do not establish that one occurs. Nonlinear stability can require
 additional analysis.
 
+### Inspecting bifurcations
+
+Click or tap a labeled point to see its estimated coordinates in
+(parameter, x) order without changing the orbits. In Strogatz and Monochrome,
+a half-filled circle marks a semistable root at a detected fold or crossing.
+A diamond by itself means the linearization is inconclusive.
+
+| Label | Local behavior |
+| --- | --- |
+| **SN** | Saddle-node (fold). Two equilibria meet and disappear. |
+| **TC** | Transcritical. Two branches cross and exchange stability. |
+| **PF** | Pitchfork. A pair of branches meets a third. Inspect the marker to distinguish supercritical and subcritical cases. |
+
+The estimates assume a smooth scalar equation. They are candidates for
+local bifurcations. They do not prove a global change in the dynamics.
+
+### Quorum sensing
+
+Choose **Quorum sensing** for a dimensionless illustration of collective
+switching. Here x is the signal concentration, ρ is the population density
+and a is the baseline production rate per individual.
+The signal promotes its own production through a saturating response.
+
+```math
+\dot{x}=\rho\left(a+\frac{x^2}{1+x^2}\right)-x.
+```
+
+The sweep starts on ρ with **Fixed a** set to 0.5. At this value there
+is one equilibrium for each nonnegative density. To see hysteresis, change
+**Fixed a** to 0.05. Choose **Strogatz**, enable **Parameter slice** and
+move it to ρ ≈ 2.
+Try vertical orbits starting near x = 0.4 and x = 1.0. They approach
+different attracting equilibria at the same density. The unstable middle
+branch separates the two outcomes. Slowly increasing density from the low
+state gives a switch near ρ = 2.298. On decreasing density from the high
+state the switch occurs near ρ = 1.809. The coefficients illustrate
+hysteresis and are not fitted to measurements.
+
+### Bifurcation from infinity
+
+In **Bifurcation from infinity**, the equation is
+
+```math
+\dot{x}=\lambda x^3-x.
+```
+
+The origin remains stable for every λ. For λ > 0 two unstable equilibria
+lie at ±1/√λ. As λ decreases toward zero, widen the vertical limits to
+follow them beyond the initial window. For example, at λ = 0.01 they
+are at ±10. With the reciprocal coordinate z = 1/x the nonzero equilibrium
+condition becomes z² = λ. The dashed guide at λ = 0 marks that limit
+for this example only. There is no finite bifurcation at (0, 0).
+
+## Exporting a figure
+
+Select **SVG**, **PNG** or **PDF** beside the version in Genie or at the
+bottom of the controls in Strata and WebAssembly. The export draws just
+the plot at the current limits, with the selected layers, style and arrows.
+The square output uses a fresh layout, so its aspect can differ from the
+window. **Equal x and y units** still applies to phase portraits.
+
+- SVG keeps vector paths. PNG produces a 2400 × 2400 image.
+- In the browsers, PDF opens the print dialog. Select **Save as PDF** and
+  disable browser headers and footers. The WASM app works offline after loading.
+- Native Strata uses Cairo and saves files in the current working directory.
+  The name starts with `phase-portrait` or `bifurcation-diagram`. Repeated
+  exports add a number to preserve earlier files.
+
 ## Integration direction
 
 Scroll to **Integration direction** in either view. **Forward** is the
@@ -298,6 +366,16 @@ The result is cached until the equation, sweep, limits or fixed values
 change. A warning appears if the 6,000-sample display budget is reached.
 Close branches, isolated roots, discontinuities and very narrow folds
 can be missed or misclassified. Zoom in to resample a smaller region.
+
+`src/critical.jl` searches near adjacent stable and unstable samples and
+inconclusive roots. Newton iterations solve f = fₓ = 0 at folds. At crossings
+and pitchforks they solve fₚ = fₓ = 0 and check f separately, where p is the
+swept parameter. Two finite-difference scales check the local derivatives.
+A nonsingular indefinite Hessian and a resolved second or third state
+derivative distinguish a crossing from a pitchfork. The search tries at
+most 256 seeds per diagram. Sampling, scaling, degeneracy or nonsmooth
+equations can lead to missed or misleading labels. The app does not infer
+events at infinity from curves leaving the viewport.
 
 `src/branches.jl` joins roots on neighboring grid edges into paths and
 splits them at changes of stability. Ambiguous cells can leave gaps.

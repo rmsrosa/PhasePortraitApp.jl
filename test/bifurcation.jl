@@ -107,3 +107,57 @@ end
         @test last(orbit(0.,scale).path)[2] ≈ 0.03scale rtol=1e-6
     end
 end
+
+@testset "Scalar critical points and example windows" begin
+    for (i, kind) in enumerate((:supercritical, :fold, :transcritical, :subcritical))
+        model = Bifurcation(BIFURCATIONS[i].rhs)
+        event = only(critical_points!(model))
+        @test event.kind == kind
+        @test event.point == (0., 0.)
+    end
+    for (rhs, kind) in (("p-0.1234-(x+0.023)^2", :fold),
+                        ("(p-0.1234)*(x+0.023)-(x+0.023)^2", :transcritical),
+                        ("(p-0.1234)*(x+0.023)-(x+0.023)^3", :supercritical))
+        model = Bifurcation(rhs)
+        event = only(critical_points!(model))
+        @test event.kind == kind
+        @test collect(event.point) ≈ [0.1234,-0.023] atol=1e-8
+        @test set_diagram!(model, (0.5, 2., -2., 2.), [1.])
+        @test isempty(critical_points!(model))
+    end
+    h = critical_points!(Bifurcation(BIFURCATIONS[5].rhs))
+    @test length(h) == 3 && count(e -> e.kind == :subcritical, h) == 1
+    for e in h
+        e.kind == :subcritical && continue
+        @test e.kind == :fold && e.point[1] ≈ -0.25 && abs(e.point[2]) ≈ sqrt(0.5)
+    end
+    b = Bifurcation(BIFURCATIONS[6].rhs)
+    events = critical_points!(b)
+    @test only(events).point[1] ≈ 0.75
+    @test events === critical_points!(b)
+    @test set_diagram!(b, diagram_bounds(b), [1.,0.])
+    @test only(critical_points!(b)).kind == :supercritical
+    select_sweep!(b, 2)
+    @test count(e -> e.kind == :fold, critical_points!(b)) == 2
+    for rhs in ("λ-abs(x)", "λ*x", "λ-x^4", "λ*x-x^5", "1/(x-λ-0.1234)",
+                "(1+λ^2)*(x-0.1234)^2", "λ-x^3", "λ*x^2")
+        @test isempty(critical_points!(Bifurcation(rhs)))
+    end
+    q = Bifurcation(BIFURCATIONS[7].rhs)
+    @test [p.name for p in q.settings] == ["ρ", "a"]
+    @test q.sweep == 1 && q.settings[2].value == 0.5
+    @test diagram_bounds(q) == (0.,3.,0.,3.)
+    @test isempty(critical_points!(q))
+    @test length(diagram_slice!(q, 2.).stable) == 1
+    @test set_diagram!(q, diagram_bounds(q), [1., 0.05])
+    @test q.settings[q.sweep].name == "ρ"
+    @test all(e -> e.kind == :fold, critical_points!(q))
+    @test sort([e.point[1] for e in critical_points!(q)]) ≈ [1.80895205,2.29775645]
+    @test length(diagram_slice!(q, 2.).stable) == 2
+    @test length(diagram_slice!(q, 2.).unstable) == 1
+    @test isnothing(infinity_parameter(q))
+    b = Bifurcation(BIFURCATIONS[8].rhs)
+    @test infinity_parameter(b) == 0. && isempty(critical_points!(b))
+    @test diagram_slice!(b, 0.).stable == [(0.,0.)]
+    @test sort(last.(diagram_slice!(b, 0.0625).unstable)) ≈ [-4.,4.]
+end

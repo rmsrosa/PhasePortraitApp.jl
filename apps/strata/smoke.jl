@@ -291,6 +291,8 @@ function smoke()
         input.mouse_clicked = false
         frame!()
     end
+    diagram_click(0f0, 0f0)
+    @assert ed.inspected == (0.,0.) && isempty(ed.seeds)
     diagram_click(1f0, 0.25f0)
     diagram_click(-1f0, 1.5f0)
     @assert ed.seeds == [(1.,0.25), (-1.,1.5)]
@@ -409,6 +411,28 @@ function smoke()
     choose_view(0.75f0)
     @assert ed.direction == 1
     println("Backward and two-sided trajectories and saddle manifold controls passed")
+    mktempdir() do dir
+        viewer.style = 2
+        ed.model = Bifurcation(BIFURCATIONS[7].rhs)
+        ed.show_slice = false
+        refresh_diagram!(ed)
+        frame!()
+        @assert ed.model.sweep == 1 && text_buffer_string(ed.fixed[2]) == "0.5"
+        @assert isempty(critical_points!(ed.model))
+        ed.fixed[2] = TextBuffer("0.05")
+        frame!()
+        @assert length(critical_points!(ed.model)) == 2
+        for screen in (1,2), format in 1:3
+            viewer.screen = screen
+            viewer.export_format = format
+            name = save_figure(viewer, dir)
+            file = joinpath(dir,name)
+            @assert filesize(file) > 1000
+            header = read(file)[1:4]
+            @assert header == (codeunits("<?xm"), UInt8[137,80,78,71], codeunits("%PDF"))[format]
+        end
+        @assert save_figure(viewer, dir) == "bifurcation-diagram-2.pdf"
+    end
     println("Strata CPU rendering, selection, visibility and bounds passed")
     return initial
 end

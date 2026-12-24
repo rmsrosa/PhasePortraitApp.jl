@@ -15,6 +15,7 @@ Base.@kwdef mutable struct DiagramEditor
     fixed::Vector{TextBuffer} = fixed_buffers(model)
     density::Int = 15
     show_slice::Bool = false
+    inspected::Point = (NaN,NaN)
     fraction::Float32 = 0.5f0
     mode::Int32 = 2
     direction::Int32 = 1
@@ -25,6 +26,7 @@ end
 
 function refresh_diagram!(ed)
     empty!(ed.seeds)
+    ed.inspected = (NaN,NaN)
     ed.inputs = bound_buffers(diagram_bounds(ed.model))
     ed.fixed = fixed_buffers(ed.model)
     ed.error = ""
