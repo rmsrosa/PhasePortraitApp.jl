@@ -30,6 +30,7 @@
   footer { position:absolute; top:2.5%; right:3.42%; color:#afc2d9;
            font-size:1.93cqw; pointer-events:none }
   footer strong { color:#6ae0cb; font-weight:500 }
+  footer a { color:#a6d2ff; pointer-events:auto; padding:0.85em 0.55em; margin-right:-0.55em; text-underline-offset:0.18em }
   #zoom-hint { position:absolute; bottom:2.25%; width:100%; text-align:center;
                color:#afc2d9; font-size:1.8cqw; pointer-events:none }
   @media (pointer:coarse) { #zoom-hint { display:none } }
@@ -40,7 +41,7 @@
   <section id="portrait">
     <canvas width="740" height="800" aria-label="Interactive phase portrait of a planar system"></canvas>
     <div id="zoom-hint"></div>
-    <footer><strong>Experimental</strong> · WASM</footer>
+    <footer><strong>Experimental</strong> · <a href="https://github.com/rmsrosa/PhasePortraitApp.jl" target="_blank" rel="noopener noreferrer">GitHub</a></footer>
   </section>
   <section id="controls">
     <canvas width="360" height="800" aria-label="Planar system controls"></canvas>

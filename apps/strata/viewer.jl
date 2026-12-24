@@ -183,7 +183,7 @@ function example_list!(ui, v)
     end_scroll!(ui)
 end
 
-function controls!(ui, v, input!::F = ui_text_input!; height=0f0) where {F}
+function controls!(ui, v, input!::F = ui_text_input!; height=0f0, footer! = nothing) where {F}
     begin_vstack!(ui; width=344f0, height, gap=4f0, padding=Edges(10f0))
     push_style!(ui; font_sm=13f0)
     previous_screen = v.screen
@@ -239,6 +239,7 @@ function controls!(ui, v, input!::F = ui_text_input!; height=0f0) where {F}
     end
     end_container!(ui)
     isempty(v.export_message) || ui_label!(ui, v.export_message; size_px=13f0)
+    isnothing(footer!) || footer!(ui)
     end_scroll!(ui)
     end_container!(ui)
 end

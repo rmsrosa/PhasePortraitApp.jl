@@ -29,6 +29,9 @@ with sync_playwright() as playwright:
             f"return g?.data?.length && ({condition}) }}"
         )
 
+    repo = page.get_by_role("link", name="GitHub")
+    assert repo.is_visible() and repo.get_attribute("href") == "https://github.com/rmsrosa/PhasePortraitApp.jl"
+    assert repo.get_attribute("target") == "_blank"
     version = page.locator("#studio header small")
     assert version.is_visible() and version.inner_text().startswith("v")
     assert version.inner_text() in page.title()

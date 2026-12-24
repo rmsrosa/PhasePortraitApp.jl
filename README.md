@@ -1,5 +1,10 @@
 # PhasePortraitApp.jl
 
+[![App online](https://img.shields.io/badge/app-online-orange.svg)](https://rmsrosa.github.io/PhasePortraitApp.jl/)
+[![CI](https://github.com/rmsrosa/PhasePortraitApp.jl/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/rmsrosa/PhasePortraitApp.jl/actions/workflows/test.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE.md)
+![GitHub repo size](https://img.shields.io/github/repo-size/rmsrosa/PhasePortraitApp.jl)
+
 Explore planar phase portraits and scalar bifurcation diagrams in a browser
 or a native Strata window. All versions use the same Julia engine and start with the
 Van der Pol oscillator.

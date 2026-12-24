@@ -39,6 +39,9 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
 
     page.context.on("request", check_request)
     page.goto(base + "?test")
+    repo = page.get_by_role("link", name="GitHub")
+    assert repo.is_visible() and repo.get_attribute("href") == "https://github.com/rmsrosa/PhasePortraitApp.jl"
+    assert repo.get_attribute("target") == "_blank"
     assert page.get_by_text("Experimental").is_visible()
     page.wait_for_function("document.querySelector('#portrait canvas').dataset.frame || "
                            "document.querySelector('#status').innerText.startsWith('Unable')")

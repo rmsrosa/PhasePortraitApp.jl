@@ -10,8 +10,11 @@ function smoke()
     ui = UIContext(atlas, input)
     list = DrawList(16384)
     fb = Framebuffer(1100, 800)
+    links = String[]
+    footer!(ui) = repository_button!(ui, url -> push!(links, url))
+    panel!(ui, v) = controls!(ui, v; footer!)
     function frame!(height=800f0)
-        render!(list, viewer, ui, 1100f0, height, AppMetrics())
+        render!(list, viewer, ui, 1100f0, height, AppMetrics(); panel!)
         clear!(fb, ui.theme.bg)
         execute!(fb, list, atlas)
         return copy(fb.pixels)
@@ -212,6 +215,8 @@ function smoke()
         end
     end
     scroll_controls(-12f0)
+    click_widget("repository")
+    @assert only(links) == "https://github.com/rmsrosa/PhasePortraitApp.jl"
     click_widget("final_time:-1")
     @assert viewer.final_time == 23
     click_widget("clear")
