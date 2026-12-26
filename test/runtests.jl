@@ -269,3 +269,4 @@ include("manifolds.jl")
     model = with_parameters(PlanarSystem(ex.rhs), [-2.,1.,-3.,4.,-2.,-1.])
     @test velocity(2.,3.,model) == (10.,33.)
 end
+include("scalar.jl")

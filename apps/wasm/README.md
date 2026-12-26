@@ -1,18 +1,20 @@
 # Static phase portrait prototype
 
-Switch between **Phase portrait** and [**Bifurcation diagram**](../../README.md#bifurcation-diagrams)
-above the controls. Both views run in the browser worker and keep separate
-equations, axis limits and starting points. In **Bifurcation diagram**,
+Use the four tabs above the controls. **Planar** shows phase portraits.
+[**Phase line**](../../README.md#phase-line) draws the graph and all regular
+orbits along the x-axis automatically. [**x(t)**](../../README.md#time-dependent-scalar-equations)
+plots time-dependent solutions with dashed levels for zero velocity and
+zero acceleration. In [**Bifurcation**](../../README.md#bifurcation-diagrams),
 tap to add a vertical orbit at the selected parameter. The arrows follow
 the forward flow and the orbit stops just before a detected equilibrium.
-Both views support [forward, backward and two-sided orbits](../../README.md#integration-direction).
+The three views with selectable starts support [forward, backward and two-sided orbits](../../README.md#integration-direction).
 In a phase portrait you can also toggle the [stable and unstable saddle
 manifolds](../../README.md#saddle-manifolds) independently.
 
-Tap the current example in either view to open a scrollable list. Swipe up
+Tap the current example in any view to open a scrollable list. Swipe up
 to reach the last entry or tap **Back to controls** to cancel.
 
-In **Phase portrait**, choose an example or edit either equation directly. Try `y` and `-κ*x-b*y`
+In **Planar**, choose an example or edit either equation directly. Try `y` and `-κ*x-b*y`
 to explore a damped oscillator with two adjustable parameters. Press Enter,
 Tab or click outside the field to apply an edit. Invalid input keeps the last
 valid portrait.
@@ -93,7 +95,7 @@ python check_probes.py
 The smoke test serves only the built files under `/PhasePortraitApp.jl/`.
 It checks for requests outside that prefix and WebSockets, shuts down HTTP,
 takes the browser offline, exercises the canvas and collects trajectory samples.
-The test selects all seven systems from the Strata menu, changes each Duffing
+The test selects all seven planar systems from the Strata menu, changes each Duffing
 slider separately, and switches between systems with the same parameter
 values. It also edits custom equations, checks parameter discovery and
 reordering, tries invalid input, scrolls the panel and exercises the stepper

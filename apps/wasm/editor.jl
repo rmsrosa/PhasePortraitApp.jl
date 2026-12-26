@@ -33,11 +33,26 @@ function edit(b::Browser, slot::Int32, n::Int32)
         elseif 1 <= -slot-5 <= length(ed.fixed)
             ed.fixed[-slot-5] = buffer
         end
+    elseif v.screen >= 3
+        ed = scalar_editor(v)
+        if slot == 1
+            ed.equation = buffer
+            edit_scalar!(ed, text_buffer_string(buffer))
+        else
+            edit_limits!(ed, slot, buffer)
+        end
     elseif slot == 1 || slot == 2
         x, y = v.equations
         v.equations = slot == 1 ? (buffer, y) : (x, buffer)
         apply_equations!(v)
-    elseif 3 <= slot <= 6
+    else
+        edit_limits!(v, slot, buffer)
+    end
+    return nothing
+end
+
+function edit_limits!(v, slot, buffer)
+    if 3 <= slot <= 6
         v.inputs[slot-2] = buffer
     elseif slot == 7
         v.time_input = buffer
@@ -90,16 +105,28 @@ function publish_fields(b, list_visible)
         end
         return nothing
     end
+    if v.screen >= 3
+        ed = scalar_editor(v)
+        publish_field(ui, widget_id("ode_rhs"), 1, ed.timed ? "f(t,x)" : "f(x)", ed.equation)
+        publish_limits(ui, ed, ed.timed ? ("t","x") : ("x","f(x)"))
+        return nothing
+    end
     publish_field(ui, RHS_IDS[1], 1, "x derivative", v.equations[1])
     publish_field(ui, RHS_IDS[2], 2, "y derivative", v.equations[2])
+    publish_limits(ui, v, ("x","y"))
+end
+
+function publish_limits(ui, v, axes)
     for (i, p) in enumerate(v.settings)
         for j in 2i-1:2i
             label = p.name * (isodd(j) ? " minimum" : " maximum")
             publish_field(ui, widget_id("parameter_limit$j"), 7+j, label, v.ranges[j])
         end
     end
-    for (i, label) in enumerate(("x minimum", "x maximum", "y minimum", "y maximum"))
+    for (i, label) in enumerate((axes[1]*" minimum", axes[1]*" maximum", axes[2]*" minimum", axes[2]*" maximum"))
         publish_field(ui, widget_id("limit$i"), 2+i, label, v.inputs[i])
     end
-    publish_field(ui, widget_id("final_time"), 7, "Final time", v.time_input)
+    if !(v isa ScalarEditor) || v.timed
+        publish_field(ui, widget_id("final_time"), 7, v isa ScalarEditor ? "Duration" : "Final time", v.time_input)
+    end
 end

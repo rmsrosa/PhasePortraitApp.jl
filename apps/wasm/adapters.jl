@@ -4,7 +4,7 @@ using OrdinaryDiffEqTsit5, StaticArrays
 # Avoid splatting a runtime-length vector into a vararg constructor.
 WasmTarget.@wasm_overlay function P.with_parameters(s::PlanarSystem, values::Vector{Float64})
     length(values) == length(s.names) || throw(ArgumentError("Wrong parameter count."))
-    return PlanarSystem(s.rhs, s.terms, s.names, copy(values))
+    return PlanarSystem(s.rhs, s.terms, s.names, copy(values), s.timed)
 end
 
 # The shared engine samples aligned grids. Specialize the contour vertex type.

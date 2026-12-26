@@ -1,4 +1,4 @@
-const VIEWS = ["Phase portrait", "Bifurcation diagram"]
+const VIEWS = ["Planar", "Bifurcation", "Phase line", "x(t)"]
 const DIAGRAM_OPTIONS = ["Custom equation", [e.name for e in BIFURCATIONS]...]
 const BRANCH_COLORS = (rgba(54,211,177), rgba(255,139,110), rgba(254,214,105))
 

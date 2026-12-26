@@ -10,7 +10,7 @@ let figure;
 function beginFigure(format, screen) {
   figure = {
     format:['SVG','PNG','PDF','TikZ'][format-1],
-    name:screen === 1 ? 'phase-portrait' : 'bifurcation-diagram',
+    name:['phase-portrait','bifurcation-diagram','phase-line','time-dependent'][screen-1],
     parts:['<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 800 800" font-family="sans-serif">'],
     clips:0
   };

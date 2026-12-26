@@ -275,7 +275,42 @@ function smoke()
         frame!()
     end
     old_bounds, old_seeds = viewer.bounds, copy(viewer.seeds)
-    choose_view(0.75f0)
+    # Switch between independent scalar editors before restoring the planar plot.
+    choose_view(0.625f0)
+    @assert viewer.screen == 3
+    @assert length(viewer.line.line.value.roots) == 3
+    @assert length(viewer.line.line.value.orbits) == 4
+    @assert viewer.line.show_graph
+    line_data = viewer.line.line.value
+    click_widget("ode_graph")
+    @assert !viewer.line.show_graph && viewer.line.line.value === line_data
+    viewer.line.equation = TextBuffer("(x-0.25)^2")
+    click_widget("apply_ode")
+    @assert only(viewer.line.line.value.roots)[1] ≈ 0.25
+    choose_view(0.875f0)
+    @assert viewer.screen == 4
+    timed = viewer.timeplot
+    @assert length(timed.cache.orbit.value) == 2
+    @assert all(!isempty, timed.cache.curves.value)
+    box = viewport(widget_rect(ui, CANVAS), viewer)
+    input.mouse_x, input.mouse_y = box.x + box.w/4, box.y + box.h/4
+    input.mouse_clicked = true
+    frame!()
+    input.mouse_clicked = false
+    frame!()
+    @assert length(timed.seeds) == 2 && last(timed.seeds) == (-3.,1.5)
+    @assert length(timed.cache.orbit.value) == 4
+    click_widget("critical")
+    @assert !timed.critical && timed.inflection
+    choose_view(0.625f0)
+    @assert only(viewer.line.line.value.roots)[1] ≈ 0.25
+    @assert !viewer.line.show_graph
+    click_widget("ode_graph")
+    @assert viewer.line.show_graph
+    choose_view(0.125f0)
+    @assert viewer.bounds == old_bounds && viewer.seeds == old_seeds
+    println("Phase line and non-autonomous trajectories passed")
+    choose_view(0.375f0)
     @assert viewer.screen == 2 && !equal_units(viewer)
     ed = viewer.diagram
     diagram_image = frame!()
@@ -358,7 +393,7 @@ function smoke()
     navigate!(viewer, 0.5, 1., 0., 0.)
     frame!()
     @assert plot_bounds(viewer)[2] == -1.5
-    choose_view(0.25f0)
+    choose_view(0.125f0)
     @assert viewer.screen == 1 && viewer.system.rhs == ("x", "v-y")
     @assert viewer.bounds == old_bounds && viewer.seeds == old_seeds
     println("Bifurcation editor, parameter sweep and phase portrait restoration passed")
@@ -376,7 +411,7 @@ function smoke()
     ed.model = Bifurcation("λ*x+x^3-x^5")
     ed.equation = TextBuffer(ed.model.rhs)
     refresh_diagram!(ed)
-    choose_view(0.75f0)
+    choose_view(0.375f0)
     before_slice = frame!()
     click_widget("slice")
     @assert ed.show_slice && frame!() != before_slice
@@ -388,7 +423,7 @@ function smoke()
     viewer.style = 3
     @assert frame!() != colored && branches!(ed.model) === paths
     println("Strogatz, monochrome, equilibrium inspection and parameter slice passed")
-    choose_view(0.25f0)
+    choose_view(0.125f0)
     viewer.style = 1
     load_example!(viewer, EXAMPLES[5])
     viewer.selection = 6
@@ -427,7 +462,7 @@ function smoke()
     @assert paths === viewer.cache.manifolds.value
     click_widget("clear")
     @assert isempty(viewer.seeds) && paths === viewer.cache.manifolds.value
-    choose_view(0.75f0)
+    choose_view(0.375f0)
     @assert ed.direction == 1
     println("Backward and two-sided trajectories and saddle manifold controls passed")
     mktempdir() do dir
@@ -443,7 +478,7 @@ function smoke()
         @assert isempty(critical_points!(ed.model))
         @assert tikz_label("λ_1") == raw"\ensuremath{\lambda}\_1"
         @assert tikz_label("Αβ") == raw"A\ensuremath{\beta}"
-        for screen in (1,2), format in 1:4
+        for screen in (3,4,1,2), format in 1:4
             viewer.screen = screen
             viewer.export_format = format
             name = save_figure(viewer, dir)

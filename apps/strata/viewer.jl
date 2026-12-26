@@ -7,12 +7,15 @@ include("../navigation.jl")
 const APP_VERSION = "v$(pkgversion(PhasePortraitApp))"
 const PORTRAIT_TITLE = "Phase portrait  $APP_VERSION    /    Click to set the initial point"
 const DIAGRAM_TITLE = "Bifurcation diagram  $APP_VERSION    /    Click to start an orbit"
+const VIEW_TITLES = (PORTRAIT_TITLE, DIAGRAM_TITLE, "Phase line  $APP_VERSION    /    x' = f(x)",
+             "Time-dependent  $APP_VERSION    /    Click to start x(t)")
 const CANVAS = widget_id("portrait")
 const COLORS = (rgba(101,134,154), rgba(54,211,177), rgba(252,167,85))
 const ORBIT_COLORS = (rgba(159,164,255), rgba(189,222,96), rgba(215,147,255),
                       rgba(90,195,255), rgba(247,222,148))
 
 include("bifurcation.jl")
+include("scalar.jl")
 
 Base.@kwdef mutable struct Viewer
     screen::Int32 = 1
@@ -24,6 +27,8 @@ Base.@kwdef mutable struct Viewer
     arrow_count::Int = 3
     arrow_size::Int = 12
     diagram::DiagramEditor = DiagramEditor()
+    line::ScalarEditor = ScalarEditor(timed=false)
+    timeplot::ScalarEditor = ScalarEditor(timed=true)
     cache::Cache = Cache()
     system::PlanarSystem = PlanarSystem(first(EXAMPLES).rhs)
     settings::Vector{Parameter} = copy(first(EXAMPLES).params)
@@ -52,7 +57,8 @@ Base.@kwdef mutable struct Viewer
     export_message::String = ""
 end
 
-plot_bounds(v) = v.screen == 1 ? v.bounds : diagram_bounds(v.diagram.model)
+plot_bounds(v) = v.screen == 1 ? v.bounds : v.screen == 2 ? diagram_bounds(v.diagram.model) :
+                 scalar_editor(v).bounds
 equal_units(v) = v.screen == 1 && v.equal
 
 function navigate!(v, kx, ky, dx, dy)
@@ -61,6 +67,10 @@ function navigate!(v, kx, ky, dx, dy)
     if v.screen == 1
         v.bounds = limits
         v.inputs = bound_buffers(limits)
+    elseif v.screen >= 3
+        ed = scalar_editor(v)
+        ed.bounds = limits
+        ed.inputs = bound_buffers(limits)
     else
         model = v.diagram.model
         set_diagram!(model, limits, [p.value for p in model.settings])
@@ -150,16 +160,21 @@ end
 
 # Give the list its own scroll region. Strata's dropdown popup extends outside
 # the controls canvas on short screens and does not scroll the options.
+example_options(v) = v.screen == 1 ? OPTIONS : v.screen == 2 ? DIAGRAM_OPTIONS :
+                     v.screen == 3 ? LINE_OPTIONS : TIME_OPTIONS
+example_selection(v) = v.screen == 1 ? v.selection : v.screen == 2 ? v.diagram.selected :
+                       scalar_editor(v).selection
+
 function example_list!(ui, v)
     planar = v.screen == 1
-    options = planar ? OPTIONS : DIAGRAM_OPTIONS
-    current = planar ? v.selection : v.diagram.selected
+    options = example_options(v)
+    current = example_selection(v)
     if ui_button!(ui, widget_id("close_examples"), "Back to controls";
                   icon=ICON_CHEVRON_LEFT, variant=VARIANT_SECONDARY, height=36f0) ||
        ui.input.last_key == Strata.KEY_ESCAPE
         v.examples_open = false
     end
-    list_id = planar ? widget_id("portrait_list") : widget_id("diagram_list")
+    list_id = widget_id("example_list$(v.screen)")
     begin_scroll!(ui, list_id; gap=4f0, padding=Edges(4f0))
     for (i, name) in enumerate(options)
         variant = i == current ? VARIANT_PRIMARY : VARIANT_SECONDARY
@@ -169,6 +184,14 @@ function example_list!(ui, v)
             if planar
                 v.selection = Int32(i)
                 i > 1 && load_example!(v, EXAMPLES[i-1])
+            elseif v.screen >= 3
+                ed = scalar_editor(v)
+                ed.selection = Int32(i)
+                if i > 1
+                    rhs = (ed.timed ? TIME_EQUATIONS : PHASE_LINES)[i-1].rhs
+                    ed.equation = TextBuffer(rhs; capacity=1024)
+                    edit_scalar!(ed, rhs, i)
+                end
             else
                 ed = v.diagram
                 ed.selected = Int32(i)
@@ -199,11 +222,13 @@ function controls!(ui, v, input!::F = ui_text_input!; height=0f0, footer! = noth
     end
     begin_scroll!(ui, scroll_id(v); gap=5f0, padding=Edges(4f0))
     id = v.screen == 1 ? widget_id("examples") : widget_id("scalar_examples")
-    name = v.screen == 1 ? OPTIONS[v.selection] : DIAGRAM_OPTIONS[v.diagram.selected]
+    name = example_options(v)[example_selection(v)]
     v.examples_open = ui_button!(ui, id, name; icon=ICON_CHEVRON_DOWN, height=36f0,
                                  variant=VARIANT_SECONDARY, text_align=TEXT_START)
     if v.screen == 1
         portrait_controls!(ui, v, input!)
+    elseif v.screen >= 3
+        scalar_controls!(ui, v, input!)
     else
         diagram_controls!(ui, v.diagram, input!, v.style)
         cursor_label!(ui, v)
@@ -217,19 +242,7 @@ function controls!(ui, v, input!::F = ui_text_input!; height=0f0, footer! = noth
             ed.hold_parameter = false
         end
     end
-    v.show_starts = ui_toggle!(ui, widget_id("show_starts"), "Show starting points", v.show_starts)
-    ui_label!(ui, "Arrow placement")
-    placement = Int32(arrow_placement(v.style, v.arrow_placement))
-    selected = ui_segmented!(ui, widget_id("arrow_placement"), ARROW_PLACEMENTS, placement; height=32f0)
-    selected == placement || (v.arrow_placement = selected)
-    if selected == ARC_ARROWS
-        v.arrow_count = round(Int, ui_slider!(ui, widget_id("arrow_count"), "Orbit arrows",
-            Float32(v.arrow_count), 1f0, 6f0; width=260f0, is_int=true))
-    end
-    if v.style != 1
-        v.arrow_size = round(Int, ui_slider!(ui, widget_id("arrow_size"), "Arrow size",
-            Float32(v.arrow_size), 8f0, 18f0; width=260f0, is_int=true))
-    end
+    v.screen == 3 || arrow_controls!(ui, v)
     begin_hstack!(ui; height=32f0, gap=5f0)
     ui_label!(ui, "Export")
     for (i, format) in enumerate(("SVG", "PNG", "PDF", "TikZ"))
@@ -244,10 +257,32 @@ function controls!(ui, v, input!::F = ui_text_input!; height=0f0, footer! = noth
     end_container!(ui)
 end
 
-scroll_id(v) = v.screen == 1 ? widget_id("controls") : widget_id("diagram_controls")
+function arrow_controls!(ui, v)
+    v.show_starts = ui_toggle!(ui, widget_id("show_starts"), "Show starting points", v.show_starts)
+    ui_label!(ui, "Arrow placement")
+    placement = Int32(arrow_placement(v.style, v.arrow_placement))
+    selected = ui_segmented!(ui, widget_id("arrow_placement"), ARROW_PLACEMENTS, placement; height=32f0)
+    selected == placement || (v.arrow_placement = selected)
+    if selected == ARC_ARROWS
+        v.arrow_count = round(Int, ui_slider!(ui, widget_id("arrow_count"), "Orbit arrows",
+            Float32(v.arrow_count), 1f0, 6f0; width=260f0, is_int=true))
+    end
+    if v.style != 1
+        v.arrow_size = round(Int, ui_slider!(ui, widget_id("arrow_size"), "Arrow size",
+            Float32(v.arrow_size), 8f0, 18f0; width=260f0, is_int=true))
+    end
+end
+
+scroll_id(v) = widget_id(("controls","diagram_controls","line_controls","time_controls")[v.screen])
 
 function portrait_controls!(ui, v, input!::F) where {F}
     editor!(ui, v, input!)
+    parameters_and_limits!(ui, v, input!, ("x","y"))
+    layer_controls!(ui, v)
+    duration_control!(ui, v, input!, "Final time")
+end
+
+function parameters_and_limits!(ui, v, input!::F, labels) where {F}
     for (i, p) in enumerate(v.settings)
         value = ui_slider!(ui, widget_id("parameter$i"), p.name, Float32(p.value),
                            Float32(p.lo), Float32(p.hi); width=260f0)
@@ -260,17 +295,19 @@ function portrait_controls!(ui, v, input!::F) where {F}
         current = value == Float32(p.value) ? p.value : Float64(value)
         v.settings[i] = Parameter(p.name, clamp(current, span...), span...)
     end
-    limits_row!(ui, v.inputs, 1, "x", "limit", input!)
-    limits_row!(ui, v.inputs, 3, "y", "limit", input!)
+    limits_row!(ui, v.inputs, 1, labels[1], "limit", input!)
+    limits_row!(ui, v.inputs, 3, labels[2], "limit", input!)
     limits = parsebounds(map(text_buffer_string, v.inputs))
     if isnothing(limits)
         ui_label!(ui, "Use finite, increasing limits."; color=COLORS[3])
     else
         v.bounds = limits
     end
-    layer_controls!(ui, v)
+end
+
+function duration_control!(ui, v, input!::F, label) where {F}
     begin_hstack!(ui; height=36f0, gap=4f0)
-    ui_label!(ui, "Final time")
+    ui_label!(ui, label)
     v.time_input = stepper!(ui, "final_time", v.time_input, input!)
     end_container!(ui)
     requested_time = parse_final_time(text_buffer_string(v.time_input))
@@ -575,14 +612,18 @@ function portrait!(list, v, box, input, interactive, atlas)
         label(px(a)-50, py(y)-5, string(round(y; sigdigits=4)))
     end
     model = v.diagram.model
-    xlabel = v.screen == 1 ? "x" : model.settings[model.sweep].name
+    xlabel = v.screen == 2 ? model.settings[model.sweep].name : v.screen == 4 ? "t" : "x"
     if v.screen == 2 && length(xlabel) > 1
         label(px(a)+40, py(d)-24, "Parameter " * xlabel)
     else
         label(px(b)+12, py(c)-5, xlabel)
     end
-    label(px(a)-4, py(d)-19, v.screen == 1 ? "y" : "x")
+    label(px(a)-4, py(d)-19, ("y","x","f(x)","x")[v.screen])
     set_clip!(list, box.x,box.y,box.w,box.h)
+    if v.screen >= 3
+        scalar_plot!(list, v, box, px, py, input, interactive, palette, field_color)
+        return
+    end
     if v.screen == 2
         ed = v.diagram
         bounds = diagram_bounds(model)
@@ -674,7 +715,7 @@ function render!(list, v, ui, width, height, metrics; panel! = controls!)
     begin_frame!(ui, Rect(0f0,0f0,width,height), 0.016f0)
     begin_hstack!(ui; padding=Edges(12f0), weight=1f0)
     panel!(ui, v)
-    title = v.screen == 1 ? PORTRAIT_TITLE : DIAGRAM_TITLE
+    title = VIEW_TITLES[v.screen]
     begin_panel!(ui, title; weight=1f0)
     ui_canvas!(ui, CANVAS; width=200f0, height=200f0, weight=1f0)
     end_container!(ui)
