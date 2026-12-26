@@ -2,7 +2,11 @@ include("app.jl")
 
 function smoke()
     version = "v$(pkgversion(PhasePortraitApp))"
-    @assert occursin(version, PORTRAIT_TITLE) && occursin(version, DIAGRAM_TITLE)
+    names = ("Planar system", "Bifurcation", "Phase line", "Non-autonomous")
+    for (name, title, lines) in zip(names, VIEW_TITLES, TAB_LINES)
+        @assert startswith(title, "$name  $version")
+        @assert join(lines, endswith(first(lines), "-") ? "" : " ") == name
+    end
     viewer = Viewer()
     input = InputState()
     font = default_system_font_path()

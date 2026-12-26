@@ -1,10 +1,10 @@
 <main id="studio" :data-style="plot_style">
   <header>
     <nav aria-label="Analysis">
-      <button :aria-pressed="view_mode===1" v-on:click="view_mode = 1">Phase portrait</button>
-      <button :aria-pressed="view_mode===2" v-on:click="view_mode = 2">Bifurcation diagram</button>
+      <button :aria-pressed="view_mode===1" v-on:click="view_mode = 1">Planar system</button>
+      <button :aria-pressed="view_mode===2" v-on:click="view_mode = 2">Bifurcation</button>
       <button :aria-pressed="view_mode===3" v-on:click="view_mode = 3">Phase line</button>
-      <button :aria-pressed="view_mode===4" v-on:click="view_mode = 4">Time-dependent</button>
+      <button :aria-pressed="view_mode===4" v-on:click="view_mode = 4">Non-autonomous</button>
     </nav>
     <select v-model.number="plot_style" aria-label="Plot style">
       <option :value="1">Classic</option>
