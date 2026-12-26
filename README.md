@@ -125,8 +125,10 @@ Choose **Phase line** to study a single autonomous equation
 equation**. Names other than `x` become parameters. Use the time-dependent
 view for `t`. Keep zero in the vertical range to see the phase line.
 
-The plot shows the graph of `f` and marks isolated fixed points on the
-horizontal axis. Each regular interval has a single orbit. Read it from
+The dashed graph of `f` is visible by default. Turn off **Show graph y = f(x)**
+to keep just the phase line and its fixed points in the plot and in exports.
+
+Each regular interval has a single orbit. Read it from
 the past end to the arrowhead at the future end. Flow goes right where
 the graph is positive and left where it is negative. The app draws these
 orbits automatically, leaving gaps at both ends so the arrows and fixed

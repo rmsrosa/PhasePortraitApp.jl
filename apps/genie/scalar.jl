@@ -38,12 +38,13 @@ function ode_figure(panel, data, opts)
     return Dict{String,Any}("data"=>data,"layout"=>layout)
 end
 
-function line_figure(panel, opts)
+function line_figure(panel, opts, show_graph)
     p = Portrait(; system=panel.system, bounds=panel.bounds)
     line = phase_line!(panel.line,p)
     color = first(opts.orbits)
-    data = Any[(; trace(line.graph,opts.dx,2.5)..., name="f(x)"),
-               (; trace(line.orbits,color,3)..., name="Orbit")]
+    data = Any[]
+    show_graph && push!(data, (; trace(line.graph,opts.dx,2.5; dash="dash")..., name="f(x)"))
+    push!(data, (; trace(line.orbits,color,3)..., name="Orbit"))
     # Each segment has an invisible tail and a single head at the future end.
     points = Point[pt for path in line.orbits for pt in path]
     arrow = (; symbol="arrow", angleref="previous", size=repeat([0,14],length(line.orbits)),

@@ -17,6 +17,7 @@ on:
       - apps/gesture_smoke.py
       - apps/strata/viewer.jl
       - apps/strata/bifurcation.jl
+      - apps/strata/scalar.jl
       - apps/wasm/**
 
 permissions:

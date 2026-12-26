@@ -115,6 +115,7 @@
       </div>
       <div role="alert">{{ode_message}}</div>
       <template v-if="view_mode===3">
+        <label><input type="checkbox" v-model="ode_graph"> Show graph <b style="color:var(--dx,#099384)">y = f(x)</b></label>
         <h3>Flow on the x-axis</h3>
         <p>Arrows point toward increasing time.</p>
         <p>Fixed points: {{root_count}}</p>

@@ -280,6 +280,10 @@ function smoke()
     @assert viewer.screen == 3
     @assert length(viewer.line.line.value.roots) == 3
     @assert length(viewer.line.line.value.orbits) == 4
+    @assert viewer.line.show_graph
+    line_data = viewer.line.line.value
+    click_widget("ode_graph")
+    @assert !viewer.line.show_graph && viewer.line.line.value === line_data
     viewer.line.equation = TextBuffer("(x-0.25)^2")
     click_widget("apply_ode")
     @assert only(viewer.line.line.value.roots)[1] ≈ 0.25
@@ -300,6 +304,9 @@ function smoke()
     @assert !timed.critical && timed.inflection
     choose_view(0.625f0)
     @assert only(viewer.line.line.value.roots)[1] ≈ 0.25
+    @assert !viewer.line.show_graph
+    click_widget("ode_graph")
+    @assert viewer.line.show_graph
     choose_view(0.125f0)
     @assert viewer.bounds == old_bounds && viewer.seeds == old_seeds
     println("Phase line and non-autonomous trajectories passed")

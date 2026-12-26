@@ -268,6 +268,7 @@ include("scalar.jl")
     @in ode_starts = [0.,0.]
     @in ode_multiple = true
     @in ode_trajectory = true
+    @in ode_graph = true
     @in ode_field = true
     @in ode_critical = true
     @in ode_inflection = true
@@ -299,7 +300,7 @@ include("scalar.jl")
         ode_inputs = [string.(collect(panel.bounds)); string.(panel.system.values)]
     end
 
-    @onchange isready, view_mode, ode_revision, ode_inputs, ode_starts, ode_duration, ode_density, ode_direction, ode_field, ode_trajectory, ode_critical, ode_inflection, show_starts, plot_style, arrow_count, arrow_size, arrow_mode begin
+    @onchange isready, view_mode, ode_revision, ode_inputs, ode_starts, ode_duration, ode_density, ode_direction, ode_graph, ode_field, ode_trajectory, ode_critical, ode_inflection, show_starts, plot_style, arrow_count, arrow_size, arrow_mode begin
         isready && view_mode in (3,4) || return
         plot_style in eachindex(PLOT_STYLES) && arrow_count in 1:6 && arrow_size in 8:18 || return
         arrow_mode in 0:3 && ode_direction in eachindex(DIRECTIONS) && ode_density in DENSITIES || return
@@ -315,7 +316,7 @@ include("scalar.jl")
         panel.system = with_parameters(panel.system,values)
         opts = display_options(plot_style, arrow_count, arrow_size, arrow_mode, show_starts)
         if view_mode == 3
-            figure = line_figure(panel,opts)
+            figure = line_figure(panel,opts,ode_graph)
             root_count = length(panel.line.value.roots)
             ode_message = ""
         else

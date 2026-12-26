@@ -19,6 +19,7 @@ Base.@kwdef mutable struct ScalarEditor
     mode::Int32 = 2
     seeds::Path = timed ? [(0.,0.)] : Point[]
     trajectory::Bool = true
+    show_graph::Bool = true
     field::Bool = true
     critical::Bool = true
     inflection::Bool = true
@@ -67,6 +68,7 @@ function scalar_controls!(ui, v, input!::F) where {F}
         orbit_controls!(ui, ed)
         duration_control!(ui, ed, input!, "Duration")
     else
+        ed.show_graph = ui_toggle!(ui, widget_id("ode_graph"), "Show graph y = f(x)", ed.show_graph)
         ui_label!(ui, "Flow on the x-axis")
         ui_label!(ui, "Arrows point toward increasing time."; size_px=15f0)
         ui_label!(ui, "Fixed points: " * string(length(ed.line.value.roots)))
@@ -104,8 +106,10 @@ function scalar_plot!(list, v, box, px, py, input, interactive, palette, field_c
         return
     end
     line = phase_line!(ed.line, p)
-    for path in line.graph
-        draw_path!(list, path, ed.bounds, px, py, first_color, 2.5f0)
+    if ed.show_graph
+        for path in line.graph
+            draw_path!(list, path, ed.bounds, px, py, first_color, 2.5f0; dashed=true)
+        end
     end
     a,b,c,d = ed.bounds
     c <= 0 <= d || return

@@ -598,6 +598,21 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     assert canvas.get_attribute("data-orbits") == "4"
     left, y0, right, y1 = read()
     assert 1 < right < left < 2 and y0 == y1 == 0
+    # Visibility is a drawing option. The exported phase line keeps its orbits.
+    def phase_svg():
+        with page.expect_download() as svg:
+            page.mouse.click(120, 607)
+            idle()
+        return svg.value.path().read_text()
+
+    assert 'stroke="#422b91"' in phase_svg()
+    page.mouse.click(44, 462)  # Show graph y = f(x)
+    idle()
+    hidden = phase_svg()
+    assert 'stroke="#422b91"' not in hidden and hidden.count("<polygon ") == 4
+    assert read() == [left, y0, right, y1]
+    page.mouse.click(44, 462)
+    idle()
     edit("f(x)", "(x-0.125)^2")
     assert canvas.get_attribute("data-orbits") == "2"
     tangent = read()

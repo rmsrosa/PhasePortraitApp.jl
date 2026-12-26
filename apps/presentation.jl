@@ -2,7 +2,7 @@
 const TIME_DIRECTIONS = ["Forward", "Backward", "Both"]
 const PLOT_STYLES = ["Classic", "Strogatz", "Monochrome"]
 const STROGATZ = (paper=(251,250,247), ink=(31,48,53), curve=(21,123,113),
-                  accent=(201,81,37), field=(158,179,178), dx=(116,92,153), dy=(183,115,52))
+                  accent=(201,81,37), field=(158,179,178), dx=(66,43,145), dy=(183,115,52))
 const MONOCHROME = (paper=(255,255,255), ink=(22,22,22), curve=(22,22,22),
                     accent=(22,22,22), field=(181,181,181), dx=(90,90,90), dy=(127,127,127))
 plot_colors(style) = style == 3 ? MONOCHROME : STROGATZ
