@@ -339,7 +339,7 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     # The scalar editor and diagram are independent of the portrait cache.
     resize(1100, 800)
     old_bounds = canvas.evaluate("c => c.bounds")
-    page.mouse.click(260, 40)
+    page.mouse.click(140, 40)
     field("Scalar derivative").wait_for()
     idle()
     assert field("Scalar derivative").input_value() == "λ*x-x^3"
@@ -450,7 +450,7 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     assert field("Fixed a").input_value() == "-2"
     panel = sidebar.bounding_box()
     scale = panel["width"]/360
-    page.touchscreen.tap(panel["x"] + 90*scale, panel["y"] + 40*scale)
+    page.touchscreen.tap(panel["x"] + 60*scale, panel["y"] + 40*scale)
     field("y derivative").wait_for()
     idle()
     assert canvas.evaluate("c => c.bounds") == old_bounds
@@ -477,7 +477,7 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     page.mouse.click(290, 77)  # Monochrome
     idle()
     assert branch_at(1, 0, [22, 22, 22])
-    page.mouse.click(260, 40)
+    page.mouse.click(140, 40)
     field("Scalar derivative").wait_for()
     idle()
     choose_example(5)
@@ -505,7 +505,7 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     assert field("Scalar derivative").input_value() == "λ*x^3-x"
     assert canvas.evaluate("c => c.bounds") == [-2, 2, -6, 6]
     # Manifold layers remain independent of the orbit controls.
-    page.mouse.click(90, 40)
+    page.mouse.click(60, 40)
     field("x derivative").wait_for()
     idle()
     page.mouse.click(65, 77)  # Classic
@@ -526,7 +526,7 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     assert not branch_at(0, 1, [104, 196, 255])
     # On a short phone the final row in each list starts below the panel.
     # Swiping over buttons must scroll only the list, without selecting a row.
-    page.mouse.click(260, 40)
+    page.mouse.click(140, 40)
     idle()
     choose_example(1)
     _, panel = resize(320, 568)
@@ -553,7 +553,7 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
         assert abs(field(label).bounding_box()["y"] - original) < 1
         if label == "Scalar derivative":
             assert field(label).input_value() == "λ*x^3-x"
-            page.touchscreen.tap(panel["x"] + 90*scale, panel["y"] + 40*scale)
+            page.touchscreen.tap(panel["x"] + 60*scale, panel["y"] + 40*scale)
             idle()
         else:
             assert canvas.get_attribute("data-example") == "7"
@@ -564,7 +564,7 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     assert field("x derivative").input_value() == "(λ-a*x-b*y)*x"
     # Inspect the rendered triangles, including tips coincident with samples.
     resize(1100, 800)
-    page.mouse.click(260, 40)
+    page.mouse.click(140, 40)
     idle()
     choose_example(1)
     page.mouse.click(180, 77)  # Strogatz
@@ -590,6 +590,39 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     end = arrow_tips()
     assert len(end) == 1 and abs(end[0] - (2*tips[2] - tips[1])) < 0.01, end
     assert read() == orbit
+
+    # A cubic has four complete regular orbits. Clicks must not create seeds.
+    page.mouse.click(220, 40)
+    idle()
+    assert field("f(x)").input_value() == "a*x-x^3"
+    assert canvas.get_attribute("data-orbits") == "4"
+    left, y0, right, y1 = read()
+    assert 1 < right < left < 2 and y0 == y1 == 0
+    edit("f(x)", "(x-0.125)^2")
+    assert canvas.get_attribute("data-orbits") == "2"
+    tangent = read()
+    edit("f(x)", "t+x")
+    assert read() == tangent
+    choose_example(1)
+    assert canvas.get_attribute("data-orbits") == "4"
+    page.mouse.click(300, 40)
+    idle()
+    assert field("f(t,x)").input_value() == "sin(t)-a*x"
+    assert parameters() == [1]
+    edit("f(t,x)", "t-x")
+    rect = canvas.evaluate("c => c.plotRect")
+    page.mouse.click(rect["left"] + 0.25*rect["width"], rect["top"] + 0.25*rect["height"])
+    idle()
+    assert canvas.get_attribute("data-orbits") == "4"
+    sample = read()
+    assert abs(sample[0]+3) < 0.03 and abs(sample[1]-1.5) < 0.03
+    assert sample[-2] > sample[0]
+    assert abs(sample[-1] - (sample[-2]-1+(sample[1]-sample[0]+1)*math.exp(-12))) < 1e-5
+    scroll(2000)
+    check_exports(page, export_click, "time-dependent")
+    page.mouse.click(220, 40)
+    idle()
+    assert field("f(x)").input_value() == "a*x-x^3"
     assert not errors, errors
     browser.close()
 

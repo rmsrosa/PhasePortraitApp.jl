@@ -1,8 +1,10 @@
 <main id="studio" :data-style="plot_style">
   <header>
     <nav aria-label="Analysis">
-      <button :aria-pressed="!diagram_mode" v-on:click="diagram_mode = false">Phase portrait</button>
-      <button :aria-pressed="diagram_mode" v-on:click="diagram_mode = true">Bifurcation diagram</button>
+      <button :aria-pressed="view_mode===1" v-on:click="view_mode = 1">Phase portrait</button>
+      <button :aria-pressed="view_mode===2" v-on:click="view_mode = 2">Bifurcation diagram</button>
+      <button :aria-pressed="view_mode===3" v-on:click="view_mode = 3">Phase line</button>
+      <button :aria-pressed="view_mode===4" v-on:click="view_mode = 4">Time-dependent</button>
     </nav>
     <select v-model.number="plot_style" aria-label="Plot style">
       <option :value="1">Classic</option>
@@ -18,9 +20,9 @@
       <button data-format="TikZ" title="Download LaTeX source">TikZ</button>
     </nav>
   </header>
-  <h1>{{diagram_mode ? scalar_title : title_text}}</h1>
+  <h1>{{view_mode===2 ? scalar_title : view_mode===1 ? title_text : ode_title}}</h1>
   <section>
-    <aside v-if="diagram_mode" id="diagram">
+    <aside v-if="view_mode===2" id="diagram">
       <select aria-label="Bifurcation examples" v-on:change="e => { scalar_command = ['example', e.target.value]; e.target.value = '' }">
         <option value="" disabled selected>Load example…</option>
         <option v-for="(name,i) in scalar_examples" :value="i+1">{{name}}</option>
@@ -76,21 +78,7 @@
         <option :value="3">Both</option>
       </select>
       <label><input type="checkbox" v-model="show_starts"> Show starting points</label>
-      <h3>Arrow placement</h3>
-      <select aria-label="Arrow placement" :value="arrow_mode || (plot_style === 1 ? 1 : 2)"
-              v-on:change="e => arrow_mode = Number(e.target.value)">
-        <option :value="1">Spread</option>
-        <option :value="2">Arc length</option>
-        <option :value="3">End only</option>
-      </select>
-      <template v-if="arrow_mode === 2 || (!arrow_mode && plot_style !== 1)">
-        <h3><output>{{arrow_count}}</output>Orbit arrows</h3>
-        <input type="range" min="1" max="6" aria-label="Orbit arrows" v-model.number="arrow_count">
-      </template>
-      <template v-if="plot_style!==1">
-        <h3><output>{{arrow_size}}</output>Arrow size</h3>
-        <input type="range" min="8" max="18" aria-label="Arrow size" v-model.number="arrow_size">
-      </template>
+      <!--arrows-->
       <div class="mode">
         <label><input type="radio" name="diagram-mode" :checked="!diagram_multiple"
           v-on:change="diagram_multiple = false; hold_parameter = false; diagram_starts = diagram_starts.slice(-2)"> Single trajectory</label>
@@ -103,7 +91,58 @@
       <button class="clear" v-on:click="diagram_starts = []">Clear orbits</button>
       <p class="coordinates" v-if="diagram_starts.length">Start: ({{diagram_starts.slice(-2).map(x => Number(x.toPrecision(4))).join(', ')}})<br v-if="diagram_time"><span v-if="diagram_time">Estimated time: {{diagram_time}}</span></p>
     </aside>
-    <aside v-show="!diagram_mode">
+    <aside v-if="view_mode >= 3" id="ode">
+      <select aria-label="Equation examples" v-on:change="e => { ode_command = [String(view_mode), 'example', e.target.value]; e.target.value = '' }">
+        <option value="" disabled selected>Load example…</option>
+        <option v-for="(name,i) in (view_mode===3 ? line_examples : time_examples)" :value="i+1">{{name}}</option>
+      </select>
+      <label class="scalar">x′ =
+        <input type="text" :aria-label="view_mode===3 ? 'f(x)' : 'f(t,x)'" maxlength="256" v-model="ode_rhs"
+               v-on:change="e => ode_command = [String(view_mode), 'apply', ode_rhs]"
+               v-on:keydown.enter="e => e.target.blur()" spellcheck="false">
+      </label>
+      <button class="clear" v-on:click="ode_command = [String(view_mode), 'apply', ode_rhs]">Apply equation</button>
+      <div role="alert">{{ode_error}}</div>
+      <label v-for="(name,i) in ode_names">Parameter {{name}}
+        <input type="number" step="any" :value="ode_inputs[i+4]"
+               v-on:input="e => ode_inputs = ode_inputs.with(i+4, e.target.value)">
+      </label>
+      <div class="pairs">
+        <label v-for="(label,i) in (view_mode===3 ? ['x min','x max','f(x) min','f(x) max'] : ['t min','t max','x min','x max'])">
+          {{label}}<input type="number" step="any" :value="ode_inputs[i]"
+              v-on:input="e => ode_inputs = ode_inputs.with(i, e.target.value)">
+        </label>
+      </div>
+      <div role="alert">{{ode_message}}</div>
+      <template v-if="view_mode===3">
+        <h3>Flow on the x-axis</h3>
+        <p>Arrows point toward increasing time.</p>
+        <p>Fixed points: {{root_count}}</p>
+      </template>
+      <template v-else>
+        <h3><output>{{ode_density}} × {{ode_density}}</output>Grid density</h3>
+        <input type="range" aria-label="Grid density" min="5" max="41" step="1" v-model.number="ode_density">
+        <label><input type="checkbox" v-model="ode_field"> Direction field (1, f)</label>
+        <label><input type="checkbox" v-model="ode_critical"> <b style="color:var(--dx,#099384)">x′ = 0</b> · long dashes</label>
+        <label><input type="checkbox" v-model="ode_inflection"> <b style="color:var(--dy,#dc762b)">x″ = 0</b> · short dashes</label>
+        <label><input type="checkbox" v-model="ode_trajectory"> Trajectory</label>
+        <label><input type="checkbox" v-model="show_starts"> Show starting points</label>
+        <div class="mode">
+          <label><input type="radio" name="ode-mode" :checked="!ode_multiple"
+            v-on:change="ode_multiple = false; ode_starts = ode_starts.slice(-2)"> Single trajectory</label>
+          <label><input type="radio" name="ode-mode" :checked="ode_multiple"
+            v-on:change="ode_multiple = true"> Multiple trajectories</label>
+        </div>
+        <button class="clear" v-on:click="ode_starts = []">Clear orbits</button>
+        <h3>Integration direction</h3>
+        <select aria-label="Integration direction" v-model.number="ode_direction">
+          <option :value="1">Forward</option><option :value="2">Backward</option><option :value="3">Both</option>
+        </select>
+        <label>Duration<input type="number" step="any" :value="ode_duration" v-on:change="e => ode_duration = e.target.value"></label>
+        <!--arrows-->
+      </template>
+    </aside>
+    <aside v-show="view_mode===1">
       <select id="examples" aria-label="Examples" v-on:change="e => { command = ['example', e.target.value]; e.target.value = '' }">
         <option value="" disabled selected>Load example…</option>
         <option v-for="(name,i) in examples" :value="i+1">{{name}}</option>
@@ -153,21 +192,7 @@
       <label><input id="nullclines" type="checkbox" v-model="nullclines"> Nullclines
         <b style="color:var(--dx,#099384)">x′</b> / <b style="color:var(--dy,#dc762b)">y′</b></label>
       <label><input type="checkbox" v-model="show_starts"> Show starting points</label>
-      <h3>Arrow placement</h3>
-      <select aria-label="Arrow placement" :value="arrow_mode || (plot_style === 1 ? 1 : 2)"
-              v-on:change="e => arrow_mode = Number(e.target.value)">
-        <option :value="1">Spread</option>
-        <option :value="2">Arc length</option>
-        <option :value="3">End only</option>
-      </select>
-      <template v-if="arrow_mode === 2 || (!arrow_mode && plot_style !== 1)">
-        <h3><output>{{arrow_count}}</output>Orbit arrows</h3>
-        <input type="range" min="1" max="6" aria-label="Orbit arrows" v-model.number="arrow_count">
-      </template>
-      <template v-if="plot_style!==1">
-        <h3><output>{{arrow_size}}</output>Arrow size</h3>
-        <input type="range" min="8" max="18" aria-label="Arrow size" v-model.number="arrow_size">
-      </template>
+      <!--arrows-->
       <div class="mode">
         <label><input type="radio" name="mode" :checked="!multiple"
           v-on:change="multiple = false; starts = starts.slice(-2)"> Single trajectory</label>
@@ -185,10 +210,12 @@
     <article>
       <div id="chart"><!--chart--></div>
       <footer>
-        <div id="inspection" role="status"></div><span v-if="diagram_mode">Click to start an orbit · {{diagram_starts.length / 2}} selected · Hover for coordinates</span>
+        <div id="inspection" role="status"></div><span v-if="view_mode===2">Click to start an orbit · {{diagram_starts.length / 2}} selected · Hover for coordinates</span>
+        <span v-else-if="view_mode===3">Graph of f(x) · Orbits stop short of fixed points</span>
+        <span v-else-if="view_mode===4">Click to start x(t) · {{ode_starts.length / 2}} selected · x″ = fₜ + fₓ f</span>
         <span v-else>Click to set a starting point · {{starts.length / 2}} selected · <b v-if="plot_style===1" style="color:#bd315a">◆ Fixed point</b>
           <span v-else>Tap an equilibrium to inspect it<br>● Sink · ○ Source · ◐ Saddle · ◆ Unresolved</span></span>
-        <div class="zoom-hint">{{!diagram_mode && equal ? 'Turn off Equal x and y units for directional zoom' : 'Hold X or Y while pinching · Option/Alt + scroll to zoom by direction'}}</div>
+        <div class="zoom-hint">{{view_mode===1 && equal ? 'Turn off Equal x and y units for directional zoom' : 'Hold X or Y while pinching · Option/Alt + scroll to zoom by direction'}}</div>
       </footer>
     </article>
   </section>

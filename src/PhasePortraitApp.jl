@@ -175,9 +175,11 @@ end
 function zerosets(p)
     a, b, c, d = p.bounds
     xs, ys = range(a,b; length=202), range(c,d; length=202)
-    grid = [velocity(x,y,p.system) for x in xs, y in ys]
+    grid = [p.system.timed ? time_levels(p.system, x, y) : velocity(x,y,p.system)
+            for x in xs, y in ys]
     return ntuple(2) do i
         values = getindex.(grid, i)
+        p.system.timed && return time_contours(p.system,xs,ys,values,i)
         scale = maximum(abs, values)
         # Keep Contour's interpolation products representable across scales.
         isfinite(scale) && scale > 0 || return Path[]
@@ -193,8 +195,8 @@ mutable struct Slot{K,V}
     value::V
 end
 
-const ModelKey = Tuple{NTuple{2,String},Vector{Float64}}
-modelkey(p) = (p.system.rhs, copy(p.system.values))
+const ModelKey = Tuple{NTuple{2,String},Vector{Float64},Bool}
+modelkey(p) = (p.system.rhs, copy(p.system.values), p.system.timed)
 
 struct Manifolds
     stable::Vector{Path}
@@ -230,6 +232,7 @@ end
 
 include("bifurcation.jl")
 include("manifolds.jl")
+include("scalar.jl")
 
 # Retain only the active initial points. Adding a point only solves the new orbit.
 function orbits!(cache, p, seeds)

@@ -62,7 +62,7 @@ end
 function save_figure(v, dir=pwd())
     format = v.export_format
     ext = ("svg", "png", "pdf", "tex")[format]
-    stem = v.screen == 1 ? "phase-portrait" : "bifurcation-diagram"
+    stem = ("phase-portrait","bifurcation-diagram","phase-line","time-dependent")[v.screen]
     # Complete the drawing in a temporary file before publishing it. Never
     # replace a previous figure if a user clicks the same button twice.
     file, io = mktemp(dir)

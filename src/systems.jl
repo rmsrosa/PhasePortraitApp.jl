@@ -38,12 +38,13 @@ struct PlanarSystem
     terms::NTuple{2,Term}
     names::Vector{String}
     values::Vector{Float64}
+    timed::Bool
 end
 
 function PlanarSystem(rhs::NTuple{2,String})
     names = String[]
     terms = (parse_equation(rhs[1], names), parse_equation(rhs[2], names))
-    return PlanarSystem(rhs, terms, names, ones(length(names)))
+    return PlanarSystem(rhs, terms, names, ones(length(names)), false)
 end
 
 const DEFAULT_SYSTEM = PlanarSystem(first(EXAMPLES).rhs)
@@ -57,7 +58,7 @@ end
 
 function with_parameters(system, values)
     length(values) == length(system.names) || throw(ArgumentError("Wrong parameter count."))
-    return PlanarSystem(system.rhs, system.terms, system.names, Float64[values...])
+    return PlanarSystem(system.rhs, system.terms, system.names, Float64[values...], system.timed)
 end
 
 function evaluate(t, x, y, values)::Float64

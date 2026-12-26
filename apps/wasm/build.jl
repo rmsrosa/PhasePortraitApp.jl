@@ -48,7 +48,8 @@ function frame(b::Browser, x::Float32, y::Float32, flags::Int32, wheel::Float32,
     if v.screen == 2
         return v.diagram.trajectory ? Int32(length(v.diagram.seeds)) : Int32(0)
     end
-    return Int32(length(v.cache.orbit.value))
+    v.screen == 3 && return Int32(length(v.line.line.value.orbits))
+    return Int32(length((v.screen == 4 ? v.timeplot.cache : v.cache).orbit.value))
 end
 
 function samples(b::Browser)
@@ -58,7 +59,8 @@ function samples(b::Browser)
         ed.trajectory && !isempty(ed.seeds) || return Int32(0)
         path = last(diagram_orbits!(ed.model, ed.seeds, DIRECTIONS[ed.direction])).path
     else
-        paths = v.cache.orbit.value
+        paths = v.screen == 3 ? v.line.line.value.orbits :
+                (v.screen == 4 ? v.timeplot.cache : v.cache).orbit.value
         isempty(paths) && return Int32(0)
         path = last(paths)
     end
@@ -70,10 +72,10 @@ function samples(b::Browser)
     return Int32(length(path))
 end
 
-example_index(b::Browser) = b.viewer.selection - Int32(1)
+example_index(b::Browser) = example_selection(b.viewer) - Int32(1)
 
 function parameters(b::Browser)
-    settings = b.viewer.settings
+    settings = b.viewer.screen >= 3 ? scalar_editor(b.viewer).settings : b.viewer.settings
     reserve(Int32(8length(settings)))
     for (i, p) in enumerate(settings)
         WasmTarget.linear_mem_store_f64!(Int32(8(i-1)), p.value)

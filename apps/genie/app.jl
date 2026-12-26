@@ -188,6 +188,8 @@ function diagram_fields(b)
     return [string.(collect(diagram_bounds(b))); [string(p.value) for p in b.settings]]
 end
 
+include("scalar.jl")
+
 @app Explorer begin
     @in plot_style = 1
     @in show_starts = true
@@ -198,7 +200,7 @@ end
     @in show_slice = false
     @in slice_fraction = 0.5
     @out slice_readout = ""
-    @in diagram_mode = false
+    @in view_mode = 1
     @in time_direction = 1
     @in diagram_direction = 1
     @in show_stable = false
@@ -250,6 +252,85 @@ end
     @in equal = true
     @out message = ""
     @out figure = Dict{String,Any}("data"=>Any[], "layout"=>Dict())
+
+    @private line_panel = ScalarPanel(timed=false)
+    @private time_panel = ScalarPanel(timed=true)
+    @in ode_command = String[]
+    @out line_examples = [e.name for e in PHASE_LINES]
+    @out time_examples = [e.name for e in TIME_EQUATIONS]
+    @out ode_rhs = ""
+    @out ode_title = ""
+    @out ode_names = String[]
+    @out ode_error = ""
+    @out ode_message = ""
+    @out root_count = 0
+    @in ode_inputs = String[]
+    @in ode_starts = [0.,0.]
+    @in ode_multiple = true
+    @in ode_trajectory = true
+    @in ode_field = true
+    @in ode_critical = true
+    @in ode_inflection = true
+    @in ode_density = 15
+    @in ode_direction = 3
+    @in ode_duration = "12"
+    @private ode_revision = 0
+
+    @onchange ode_command begin
+        length(ode_command) == 3 && ode_command[1] == string(view_mode) || return
+        view_mode in (3,4) || return
+        panel = view_mode == 3 ? line_panel : time_panel
+        try
+            change_ode!(panel, ode_command[2], ode_command[3])
+            ode_revision += 1
+        catch err
+            err isa ArgumentError || rethrow()
+            ode_error = err.msg
+        end
+    end
+
+    @onchange view_mode, ode_revision begin
+        view_mode in (3,4) || return
+        panel = view_mode == 3 ? line_panel : time_panel
+        ode_error = ""
+        ode_title = panel.title
+        ode_names = panel.system.names
+        ode_rhs = panel.system.rhs[2]
+        ode_inputs = [string.(collect(panel.bounds)); string.(panel.system.values)]
+    end
+
+    @onchange isready, view_mode, ode_revision, ode_inputs, ode_starts, ode_duration, ode_density, ode_direction, ode_field, ode_trajectory, ode_critical, ode_inflection, show_starts, plot_style, arrow_count, arrow_size, arrow_mode begin
+        isready && view_mode in (3,4) || return
+        plot_style in eachindex(PLOT_STYLES) && arrow_count in 1:6 && arrow_size in 8:18 || return
+        arrow_mode in 0:3 && ode_direction in eachindex(DIRECTIONS) && ode_density in DENSITIES || return
+        panel = view_mode == 3 ? line_panel : time_panel
+        length(ode_inputs) == 4 + length(panel.system.names) || return
+        limits = parsebounds(ode_inputs[1:4])
+        values = [something(tryparse(Float64,s),NaN) for s in ode_inputs[5:end]]
+        if isnothing(limits) || !all(isfinite,values)
+            ode_message = "Use finite parameters and finite, increasing limits."
+            return
+        end
+        panel.bounds = limits
+        panel.system = with_parameters(panel.system,values)
+        opts = display_options(plot_style, arrow_count, arrow_size, arrow_mode, show_starts)
+        if view_mode == 3
+            figure = line_figure(panel,opts)
+            root_count = length(panel.line.value.roots)
+            ode_message = ""
+        else
+            iseven(length(ode_starts)) && all(isfinite,ode_starts) || return
+            requested = parse_final_time(ode_duration)
+            isnothing(requested) || (panel.duration = requested)
+            seeds = Point[(ode_starts[i],ode_starts[i+1]) for i in 1:2:length(ode_starts)]
+            state = Portrait(; system=panel.system, bounds=panel.bounds, final_time=panel.duration,
+                             density=ode_density, direction=DIRECTIONS[ode_direction], field=ode_field,
+                             trajectory=ode_trajectory, nullclines=ode_critical || ode_inflection)
+            result, warning = time_figure(panel,state,seeds,opts,ode_critical,ode_inflection)
+            figure = result
+            ode_message = isnothing(requested) ? "Use a finite, positive duration." : warning
+        end
+    end
 
     @onchange command begin
         isempty(command) && return
@@ -342,10 +423,14 @@ end
     @onchange view_request begin
         if length(view_request) == 6
             _, mode, kx, ky, dx, dy = view_request
-            if mode == diagram_mode
-                bounds = viewbounds(diagram_mode ? diagram_bounds(scalar) : accepted, kx, ky, dx, dy)
+            if mode == view_mode
+                current = view_mode == 1 ? accepted : view_mode == 2 ? diagram_bounds(scalar) :
+                          view_mode == 3 ? line_panel.bounds : time_panel.bounds
+                bounds = viewbounds(current, kx, ky, dx, dy)
                 if !isnothing(bounds)
-                    if diagram_mode
+                    if view_mode in (3,4)
+                        ode_inputs = [string.(collect(bounds)); ode_inputs[5:end]]
+                    elseif view_mode == 2
                         scalar_inputs = [string.(collect(bounds)); scalar_inputs[5:end]]
                     else
                         axis_inputs = string.(collect(bounds))
@@ -356,8 +441,8 @@ end
         end
     end
 
-    @onchange isready, diagram_mode, diagram_revision, scalar_inputs, diagram_starts, diagram_density, diagram_field, diagram_trajectory, plot_style, show_starts, arrow_mode, arrow_count, arrow_size, show_slice, slice_fraction, diagram_direction begin
-        isready && diagram_mode || return
+    @onchange isready, view_mode, diagram_revision, scalar_inputs, diagram_starts, diagram_density, diagram_field, diagram_trajectory, plot_style, show_starts, arrow_mode, arrow_count, arrow_size, show_slice, slice_fraction, diagram_direction begin
+        isready && view_mode == 2 || return
         diagram_direction in eachindex(DIRECTIONS) || return
         plot_style in eachindex(PLOT_STYLES) && arrow_count in 1:6 && arrow_size in 8:18 || return
         arrow_mode in 0:3 || return
@@ -397,8 +482,8 @@ end
         figure = diagram_figure(scalar, d, arrows, orbits, seeds, opts, slice)
     end
 
-    @onchange isready, diagram_mode, revision, time_input, axis_inputs, starts, density, trajectory, field, nullclines, equal, plot_style, show_starts, arrow_mode, arrow_count, arrow_size, time_direction, show_stable, show_unstable begin
-        isready && !diagram_mode || return
+    @onchange isready, view_mode, revision, time_input, axis_inputs, starts, density, trajectory, field, nullclines, equal, plot_style, show_starts, arrow_mode, arrow_count, arrow_size, time_direction, show_stable, show_unstable begin
+        isready && view_mode == 1 || return
         time_direction in eachindex(DIRECTIONS) || return
         plot_style in eachindex(PLOT_STYLES) && arrow_count in 1:6 && arrow_size in 8:18 || return
         arrow_mode in 0:3 || return
@@ -440,7 +525,7 @@ end
 
 # Navigation already coalesces input and waits for each acknowledgement.
 # Stipple's default 300 ms debounce would add that delay to every round trip.
-@debounce Explorer (view_request, diagram_mode, scalar_command, scalar_inputs, diagram_starts) 0
+@debounce Explorer (view_request, view_mode, ode_command, ode_inputs, ode_starts, scalar_command, scalar_inputs, diagram_starts) 0
 
 # Plotly's point-click event snaps to traces. Map the plot background instead.
 @mounted Explorer raw"""
@@ -464,7 +549,7 @@ document.querySelector('#figure-actions').addEventListener('click', async e => {
   const format = e.target.dataset.format
   if (!format) return
   const graph = chart.querySelector('.js-plotly-plot')
-  const name = this.diagram_mode ? 'bifurcation-diagram' : 'phase-portrait'
+  const name = ['phase-portrait','bifurcation-diagram','phase-line','time-dependent'][this.view_mode-1]
   try {
     const url = await Plotly.toImage(graph, {format:'svg', width:800, height:800})
     await exportFigure(await (await fetch(url)).text(), format, name)
@@ -487,7 +572,12 @@ const inspection = document.querySelector('#inspection')
 const selectSeed = e => {
   const point = coordinates(e)
   if (!point) return
-  if (this.diagram_mode) {
+  if (this.view_mode === 3) return
+  if (this.view_mode === 4) {
+    this.ode_starts = [...(this.ode_multiple ? this.ode_starts : []), ...point]
+    return
+  }
+  if (this.view_mode === 2) {
     const g = chart.querySelector('.js-plotly-plot')
     const {xaxis:x, yaxis:y} = g._fullLayout
     for (const a of g.layout.annotations || []) {
@@ -537,12 +627,12 @@ let pending = null, busy = false, sequence = 0
 const sendView = () => {
   if (busy || !pending) return
   busy = true
-  this.view_request = [++sequence, Number(this.diagram_mode), ...pending]
+  this.view_request = [++sequence, Number(this.view_mode), ...pending]
   pending = null
 }
 this.$watch('view_ack', () => { busy = false; sendView() })
-this.$watch('diagram_mode', () => { pending = null })
-bindPlotGestures(chart, plotRect, () => !this.diagram_mode && this.equal, view => {
+this.$watch('view_mode', () => { pending = null })
+bindPlotGestures(chart, plotRect, () => this.view_mode === 1 && this.equal, view => {
   pending = pending ? composeViews(pending, view) : view
   sendView()
 }, selectSeed)
@@ -572,6 +662,7 @@ function ui()
     chart = plotly(:figure; frames=nothing, config=Symbol("{displayModeBar:false,responsive:true}"),
                    style="height:100%;width:100%")
     html = replace(read(joinpath(@__DIR__, "view.html"), String), "<!--chart-->"=>chart)
+    html = replace(html, "<!--arrows-->"=>read(joinpath(@__DIR__, "arrows.html"), String))
     for (i, (key, label)) in enumerate((("xmin", "x minimum"), ("xmax", "x maximum"),
                                         ("ymin", "y minimum"), ("ymax", "y maximum")))
         html = replace(html, "<!--$key-->" => number_box(key, label, i - 1))

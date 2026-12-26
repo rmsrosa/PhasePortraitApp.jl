@@ -12,6 +12,7 @@ mutable struct EquationParser
     source::String
     pos::Int
     names::Vector{String}
+    coordinates::Symbol
 end
 
 current(p, pos=p.pos) = pos > ncodeunits(p.source) ? '\0' : p.source[pos]
@@ -89,6 +90,16 @@ function identifier!(p, depth)
         end
     end
     current(p) == '(' && throw(ArgumentError("Unknown call. Use * to multiply."))
+    # The solver always works in horizontal and vertical coordinates.
+    if p.coordinates != :plane
+        name == "y" && throw(ArgumentError("Use x for the state, without y."))
+        if p.coordinates == :time
+            name == "t" && return Term(:x, 0, 0, Term[])
+            name == "x" && return Term(:y, 0, 0, Term[])
+        elseif name == "t"
+            throw(ArgumentError("Use the time-dependent view for t."))
+        end
+    end
     name == "x" && return Term(:x, 0, 0, Term[])
     name == "y" && return Term(:y, 0, 0, Term[])
     name in ("pi", "π") && return Term(:literal, π, 0, Term[])
@@ -154,9 +165,9 @@ function expression!(p, minimum, depth)::Term
     end
 end
 
-function parse_equation(source, names)
+function parse_equation(source, names, coordinates=:plane)
     0 < length(source) <= 256 || throw(ArgumentError("Use 1–256 characters per equation."))
-    p = EquationParser(source, 1, names)
+    p = EquationParser(source, 1, names, coordinates)
     root = expression!(p, 1, 0)
     p.pos > ncodeunits(source) || throw(ArgumentError("Unexpected token. Use * to multiply."))
     return root

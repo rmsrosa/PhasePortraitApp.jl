@@ -5,7 +5,8 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE.md)
 ![GitHub repo size](https://img.shields.io/github/repo-size/rmsrosa/PhasePortraitApp.jl)
 
-Explore planar phase portraits and scalar bifurcation diagrams in a browser
+Explore planar phase portraits, phase lines, time-dependent scalar equations
+and bifurcation diagrams in a browser
 or a native Strata window. All versions use the same Julia engine and start with the
 Van der Pol oscillator.
 
@@ -117,11 +118,69 @@ by first appearance across the two fields.
   nesting to 64 levels. Incomplete expressions and unsupported syntax keep
   the last valid portrait.
 
+## Phase line
+
+Choose **Phase line** to study a single autonomous equation
+`x′ = f(x)`. Edit the expression for `f(x)` and press Enter, Tab or **Apply
+equation**. Names other than `x` become parameters. Use the time-dependent
+view for `t`. Keep zero in the vertical range to see the phase line.
+
+The plot shows the graph of `f` and marks isolated fixed points on the
+horizontal axis. Each regular interval has a single orbit. Read it from
+the past end to the arrowhead at the future end. Flow goes right where
+the graph is positive and left where it is negative. The app draws these
+orbits automatically, leaving gaps at both ends so the arrows and fixed
+points stay separate. The outer intervals extend toward the plot edges.
+
+Try **Bistable cubic** with `a = 1`. The four orbits point away from 0 and
+toward −1 or 1. In **Semistable equilibrium**, the arrows point right on
+both sides of the root even though the graph touches the axis there.
+
+## Time-dependent scalar equations
+
+Choose **Time-dependent** in Genie or **x(t)** in Strata and WASM. Enter
+`f(t,x)` for the equation `x′ = f(t,x)`. Time runs horizontally and state
+vertically. Click or tap at any `(t₀, x₀)` to add a solution. By default,
+the solver runs in both directions for 12 time units each way. Use
+**Duration**, **Integration direction** and the single or multiple trajectory
+controls to change this.
+
+The field and the two dashed levels have independent switches.
+
+- **Direction field** draws normalized arrows parallel to `(1, f(t,x))`.
+- **Long dashes** mark `x′ = f(t,x) = 0`, where solutions have a horizontal tangent.
+- **Short dashes** mark `x″ = fₜ(t,x) + fₓ(t,x) f(t,x) = 0`. A change of
+  concavity along a solution indicates an inflection point.
+
+Try **Linear ramp** with `x′ = t-x`. The two levels are the parallel lines
+`x = t` and `x = t-1`. The solution through the origin is
+`x(t) = t-1+exp(-t)`. Switch to **Periodic forcing** to explore curved levels.
+
+Both scalar views retain their own equation, parameters and bounds when
+you switch views. They support the same gestures, styles and figure exports
+as the planar view.
+
+### Numerical interpretation
+
+The phase line samples 1,024 intervals, refines sign changes and checks local
+minima of the absolute value for repeated roots. For a smooth autonomous
+scalar equation the sign between two roots determines the entire orbit
+in state space. No finite integration time is needed.
+
+The time-dependent solver uses the planar system `(t′,x′) = (1,f)`. The
+second derivative is evaluated by propagating the direction `(1,f)` through
+the arithmetic expression. Both levels use a 202 × 202 grid. For a level
+of one sign the app also checks for tangencies on parallel slices.
+A level that vanishes everywhere has no isolated curve to display. Numerical
+sampling can miss closely spaced roots and narrow or degenerate branches.
+At poles or nonsmooth points, check the equation's domain and differentiability
+before interpreting the curves.
+
 ## Plot styles and equilibrium inspection
 
 **Classic** keeps the original colors and markers. Choose **Strogatz** for
 a light background with dark equilibrium symbols and teal curves, or
-**Monochrome** for a grayscale plot. Both styles work in either view.
+**Monochrome** for a grayscale plot. Both styles work in all four views.
 
 In **Phase portrait**, load **Nine equilibria** and try clicking or tapping
 the origin. The inspector shows a saddle with eigenvalues 1 and −1.
@@ -135,7 +194,8 @@ plot to set a starting point.
 | ◐ Half-filled | Saddle |
 | ◆ Diamond | Nonhyperbolic or inconclusive |
 
-In either view, **Arrow placement** controls the direction markers on trajectories.
+**Arrow placement** controls the markers on trajectories in all views
+except the phase line, which always places an arrow at the future end.
 
 - **Spread** picks the visible sample farthest from the start, then adds
   well-separated samples up to six tips. This is the original Classic behavior.
@@ -152,7 +212,7 @@ styles and views. It leaves the direction field and saddle manifolds unchanged.
 
 ## Bifurcation diagrams
 
-Choose **Bifurcation diagram** at the top of the controls. For the scalar
+Choose **Bifurcation diagram** (**Bifurcation** in Strata and WASM). For the scalar
 equation `x′ = f(x, λ)`, the horizontal axis is the parameter and the
 vertical axis is the equilibrium value of x. Switching back to **Phase
 portrait** restores your equations, axes and starting points.
@@ -268,13 +328,14 @@ window. **Equal x and y units** still applies to phase portraits.
   `pdflatex phase-portrait.tex`. Install the `standalone` class and PGF/TikZ,
   including its `svg.path` library for browser exports.
 - Native Strata saves files in the current working directory.
-  The name starts with `phase-portrait` or `bifurcation-diagram`. Repeated
+  The name starts with `phase-portrait`, `bifurcation-diagram`, `phase-line`
+  or `time-dependent`. Repeated
   exports add a number to preserve earlier files.
 
 ## Integration direction
 
-Scroll to **Integration direction** in either view. **Forward** is the
-default. **Backward** shows the history leading to the selected point.
+Scroll to **Integration direction** in views with selectable starts.
+**Forward** is the default in the planar and bifurcation views. **Backward** shows the history leading to the selected point.
 **Both** follows the orbit on each side of the point. Arrowheads always
 point in the direction of increasing time. Each view remembers its own
 setting.
@@ -311,7 +372,7 @@ or homoclinic orbit.
 ## Navigating the plot
 
 Move two fingers together to pan. Spread them to zoom in or pinch them
-to zoom out. A single tap or click sets a starting point. The four axis
+to zoom out. A single tap or click sets a starting point except in the automatic phase line. The four axis
 fields update together. The selected orbits keep their model coordinates.
 
 With **Equal x and y units** on, gestures zoom both axes by the same factor. This
@@ -344,7 +405,7 @@ SDL2 at startup on macOS. If the driver does not send contacts, use
   **Multiple trajectories**, each click adds an orbit. Returning to single
   mode keeps the latest point. **Clear orbits** removes all starting points.
 - **Show starting points** is on by default. Turn it off to hide the solid
-  dots in both views and in exports while retaining the orbits and arrows.
+  dots in plots and exports while retaining the orbits and arrows.
 - **Cursor** shows the coordinates under the pointer and clears outside the
   plot. Both equations appear on separate lines above the controls.
 - Arrowheads on the orbits indicate forward time. In Classic, starting dots and

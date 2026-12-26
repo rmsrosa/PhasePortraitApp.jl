@@ -1,0 +1,15 @@
+      <h3>Arrow placement</h3>
+      <select aria-label="Arrow placement" :value="arrow_mode || (plot_style === 1 ? 1 : 2)"
+              v-on:change="e => arrow_mode = Number(e.target.value)">
+        <option :value="1">Spread</option>
+        <option :value="2">Arc length</option>
+        <option :value="3">End only</option>
+      </select>
+      <template v-if="arrow_mode === 2 || (!arrow_mode && plot_style !== 1)">
+        <h3><output>{{arrow_count}}</output>Orbit arrows</h3>
+        <input type="range" min="1" max="6" aria-label="Orbit arrows" v-model.number="arrow_count">
+      </template>
+      <template v-if="plot_style!==1">
+        <h3><output>{{arrow_size}}</output>Arrow size</h3>
+        <input type="range" min="8" max="18" aria-label="Arrow size" v-model.number="arrow_size">
+      </template>
