@@ -166,7 +166,7 @@ with sync_playwright() as playwright:
     assert not page.locator("#equal").is_checked()
     assert plot.evaluate("el => el.closest('.js-plotly-plot').data.at(-2).x") == seed
     previous = plot.evaluate("el => el.closest('.js-plotly-plot').layout.xaxis.range")
-    page.get_by_role("button", name="Bifurcation diagram").click()
+    page.get_by_role("button", name="Bifurcation").click()
     check("g.data.length === 4 && g.data[0].name === 'Stable' && g.data[0].x.length > 0")
     check("g.layout.xaxis.title.text === 'λ' && g.layout.yaxis.title.text === 'x'")
     check("g.data[2].x.some((p,i) => p === 0 && g.data[2].y[i] === 0)")
@@ -254,7 +254,7 @@ with sync_playwright() as playwright:
     rhs.fill("a*x-b")
     page.get_by_role("button", name="Apply equation", exact=True).click()
     page.get_by_text("Use x and parameters", exact=False).wait_for(state="hidden")
-    page.get_by_role("button", name="Phase portrait").click()
+    page.get_by_role("button", name="Planar system").click()
     check("g.data.at(-2).name === 'Start'")
     assert plot.evaluate("el => el.closest('.js-plotly-plot').layout.xaxis.range") == previous
     assert plot.evaluate("el => el.closest('.js-plotly-plot').data.at(-2).x") == seed
@@ -288,7 +288,7 @@ with sync_playwright() as playwright:
     page.select_option("#examples", "7")
     page.get_by_role("heading", name="Two-species populations").wait_for()
     assert page.locator(".parameter").count() == 6
-    page.get_by_role("button", name="Bifurcation diagram").click()
+    page.get_by_role("button", name="Bifurcation").click()
     check("g.data.some(t => t.name === 'Unstable' && t.line?.dash === 'dash')")
     page.get_by_label("Bifurcation examples").select_option("5")
     panel.get_by_label("Parameter slice").check()
@@ -311,7 +311,7 @@ with sync_playwright() as playwright:
     check("g.data.some(t => t.name === 'Stable' && t.line?.color === 'rgb(22,22,22)')")
     style.select_option(label="Classic")
     check("g.data[0].name === 'Stable' && g.data[0].mode === 'markers'")
-    page.get_by_role("button", name="Phase portrait").click()
+    page.get_by_role("button", name="Planar system").click()
     page.select_option("#examples", "5")
     # Wait for the example redraw before editing the next field.
     page.get_by_role("heading", name="Linear saddle").wait_for()
@@ -354,7 +354,7 @@ with sync_playwright() as playwright:
     panel.get_by_label("Equation examples").select_option("1")
     check("g.data.at(-1).x.join() === '-1,0,1'")
     check_exports(page, lambda fmt: page.locator(f'[data-format="{fmt}"]').click(), "phase-line")
-    page.get_by_role("button", name="Time-dependent").click()
+    page.get_by_role("button", name="Non-autonomous").click()
     check("g.layout.xaxis.title.text === 't' && g.data.at(-1).name === 'Start'")
     check("g.data[1].line.color !== g.data[2].line.color && g.data[1].line.dash === 'longdash'")
     style.select_option(label="Strogatz")
@@ -368,6 +368,12 @@ with sync_playwright() as playwright:
     check("!g.data.some(t=>t.name==='x″ = 0') && g.data.some(t=>t.name==='x′ = 0')")
     page.get_by_role("button", name="Phase line").click()
     check("g.layout.yaxis.title.text === 'f(x)' && g.data.at(-1).x.join() === '-1,0,1'")
+    page.set_viewport_size({"width": 320, "height": 720})
+    tabs = page.get_by_role("navigation", name="Analysis").get_by_role("button")
+    assert tabs.all_inner_texts() == ["Planar system", "Bifurcation", "Phase line", "Non-autonomous"]
+    cells = [tab.bounding_box() for tab in tabs.all()]
+    assert cells[0]["y"] == cells[1]["y"] < cells[2]["y"] == cells[3]["y"]
+    assert all(cell["x"] + cell["width"] <= 320 for cell in cells)
     assert not errors, errors
     browser.close()
     print("Web interactions passed")

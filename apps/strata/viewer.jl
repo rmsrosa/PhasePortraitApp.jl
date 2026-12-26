@@ -5,10 +5,12 @@ include("../presentation.jl")
 include("../navigation.jl")
 
 const APP_VERSION = "v$(pkgversion(PhasePortraitApp))"
-const PORTRAIT_TITLE = "Phase portrait  $APP_VERSION    /    Click to set the initial point"
-const DIAGRAM_TITLE = "Bifurcation diagram  $APP_VERSION    /    Click to start an orbit"
-const VIEW_TITLES = (PORTRAIT_TITLE, DIAGRAM_TITLE, "Phase line  $APP_VERSION    /    x' = f(x)",
-             "Time-dependent  $APP_VERSION    /    Click to start x(t)")
+const VIEW_TITLES = ("Planar system  $APP_VERSION    /    Click to set the initial point",
+                     "Bifurcation  $APP_VERSION    /    Click to start an orbit",
+                     "Phase line  $APP_VERSION    /    x' = f(x)",
+                     "Non-autonomous  $APP_VERSION    /    Click to start x(t)")
+const TAB_LINES = (("Planar","system"), ("Bifurcation",), ("Phase line",), ("Non-","autonomous"))
+const TAB_SLOTS = fill("", length(TAB_LINES))
 const CANVAS = widget_id("portrait")
 const COLORS = (rgba(101,134,154), rgba(54,211,177), rgba(252,167,85))
 const ORBIT_COLORS = (rgba(159,164,255), rgba(189,222,96), rgba(215,147,255),
@@ -206,11 +208,29 @@ function example_list!(ui, v)
     end_scroll!(ui)
 end
 
+# Strata's segmented control handles selection and keyboard navigation, but
+# its built-in text renderer only supports a single line per segment.
+function draw_tab_labels!(list, ui, screen)
+    bar = widget_rect(ui, widget_id("view_mode"))
+    width = bar.w / Float32(length(TAB_LINES))
+    for (i, lines) in enumerate(TAB_LINES)
+        center = bar.x + (i - 0.5f0)*width
+        color = i == screen ? rgba(255,255,255) : ui.theme.text
+        top = bar.y + (bar.h - 13f0*length(lines))/2
+        for (j, text) in enumerate(lines)
+            w = measure_text_width(ui.atlas, text, 12f0)
+            scale = min(1f0, (width - 8f0)/w)
+            draw_sdf_text!(list, ui.atlas, center - scale*w/2, top + (j-1)*13f0,
+                           text, 12f0*scale, color)
+        end
+    end
+end
+
 function controls!(ui, v, input!::F = ui_text_input!; height=0f0, footer! = nothing) where {F}
     begin_vstack!(ui; width=344f0, height, gap=4f0, padding=Edges(10f0))
     push_style!(ui; font_sm=13f0)
     previous_screen = v.screen
-    v.screen = ui_segmented!(ui, widget_id("view_mode"), VIEWS, v.screen;
+    v.screen = ui_segmented!(ui, widget_id("view_mode"), TAB_SLOTS, v.screen;
                              height=ui.theme.panel_header_h - 4f0)
     v.style = ui_segmented!(ui, widget_id("plot_style"), PLOT_STYLES, v.style; height=30f0)
     pop_style!(ui)
@@ -721,6 +741,7 @@ function render!(list, v, ui, width, height, metrics; panel! = controls!)
     end_container!(ui)
     end_container!(ui)
     end_base!(ui, list)
+    draw_tab_labels!(list, ui, v.screen)
     r, active = begin_canvas!(ui, list, CANVAS)
     if r.w > 100 && r.h > 80
         portrait!(list, v, viewport(r,v), ui.input, active, ui.atlas)

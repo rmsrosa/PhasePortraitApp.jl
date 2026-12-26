@@ -1,8 +1,8 @@
 # Static phase portrait prototype
 
-Use the four tabs above the controls. **Planar** shows phase portraits.
+Use the four tabs above the controls. **Planar system** shows phase portraits.
 [**Phase line**](../../README.md#phase-line) draws the graph and all regular
-orbits along the x-axis automatically. [**x(t)**](../../README.md#time-dependent-scalar-equations)
+orbits along the x-axis automatically. [**Non-autonomous**](../../README.md#time-dependent-scalar-equations)
 plots time-dependent solutions with dashed levels for zero velocity and
 zero acceleration. In [**Bifurcation**](../../README.md#bifurcation-diagrams),
 tap to add a vertical orbit at the selected parameter. The arrows follow
@@ -14,7 +14,7 @@ manifolds](../../README.md#saddle-manifolds) independently.
 Tap the current example in any view to open a scrollable list. Swipe up
 to reach the last entry or tap **Back to controls** to cancel.
 
-In **Planar**, choose an example or edit either equation directly. Try `y` and `-κ*x-b*y`
+In **Planar system**, choose an example or edit either equation directly. Try `y` and `-κ*x-b*y`
 to explore a damped oscillator with two adjustable parameters. Press Enter,
 Tab or click outside the field to apply an edit. Invalid input keeps the last
 valid portrait.

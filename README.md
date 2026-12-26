@@ -140,7 +140,7 @@ both sides of the root even though the graph touches the axis there.
 
 ## Time-dependent scalar equations
 
-Choose **Time-dependent** in Genie or **x(t)** in Strata and WASM. Enter
+Choose **Non-autonomous**. Enter
 `f(t,x)` for the equation `x′ = f(t,x)`. Time runs horizontally and state
 vertically. Click or tap at any `(t₀, x₀)` to add a solution. By default,
 the solver runs in both directions for 12 time units each way. Use
@@ -184,7 +184,7 @@ before interpreting the curves.
 a light background with dark equilibrium symbols and teal curves, or
 **Monochrome** for a grayscale plot. Both styles work in all four views.
 
-In **Phase portrait**, load **Nine equilibria** and try clicking or tapping
+In **Planar system**, load **Nine equilibria** and try clicking or tapping
 the origin. The inspector shows a saddle with eigenvalues 1 and −1.
 Inspecting a marker preserves your trajectories. Click elsewhere on the
 plot to set a starting point.
@@ -214,10 +214,10 @@ styles and views. It leaves the direction field and saddle manifolds unchanged.
 
 ## Bifurcation diagrams
 
-Choose **Bifurcation diagram** (**Bifurcation** in Strata and WASM). For the scalar
+Choose **Bifurcation**. For the scalar
 equation `x′ = f(x, λ)`, the horizontal axis is the parameter and the
-vertical axis is the equilibrium value of x. Switching back to **Phase
-portrait** restores your equations, axes and starting points.
+vertical axis is the equilibrium value of x. Switching back to **Planar
+system** restores your equations, axes and starting points.
 
 Start with the supercritical pitchfork `λ*x-x^3`. For λ < 0 the origin is
 stable. For λ > 0 it is unstable and two stable equilibria appear at
@@ -351,7 +351,7 @@ selected segment, including both parts when **Both** is active.
 
 ## Saddle manifolds
 
-In **Phase portrait**, load **Linear saddle** and enable both layers under
+In **Planar system**, load **Linear saddle** and enable both layers under
 **Saddle manifolds**. The solid stable branches follow the y-axis toward
 the saddle. The dashed unstable branches follow the x-axis away from it.
 Try **Duffing oscillator** to see the unstable branches spiral toward
