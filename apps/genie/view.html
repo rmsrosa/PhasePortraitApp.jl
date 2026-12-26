@@ -212,7 +212,7 @@
       <div id="chart"><!--chart--></div>
       <footer>
         <div id="inspection" role="status"></div><span v-if="view_mode===2">Click to start an orbit · {{diagram_starts.length / 2}} selected · Hover for coordinates</span>
-        <span v-else-if="view_mode===3">Graph of f(x) · Orbits stop short of fixed points</span>
+        <span v-else-if="view_mode===3">{{ode_graph ? 'Dashed graph of f(x)' : 'Phase line'}} · Orbits stop short of fixed points</span>
         <span v-else-if="view_mode===4">Click to start x(t) · {{ode_starts.length / 2}} selected · x″ = fₜ + fₓ f</span>
         <span v-else>Click to set a starting point · {{starts.length / 2}} selected · <b v-if="plot_style===1" style="color:#bd315a">◆ Fixed point</b>
           <span v-else>Tap an equilibrium to inspect it<br>● Sink · ○ Source · ◐ Saddle · ◆ Unresolved</span></span>
