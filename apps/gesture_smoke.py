@@ -169,11 +169,11 @@ def touch_orbit(page, left, top, width, height):
     """Drag the backward half of x(t) = t-1+exp(-t) by touch."""
     session = page.context.new_cdp_session(page)
 
-    def touch(event, t, x):
-        points = [{"x": left + width*(6+t)/12, "y": top + height*(3-x)/6, "id": 0}]
+    def touch(event, t, x, offset=0):
+        points = [{"x": left + width*(6+t)/12 + offset, "y": top + height*(3-x)/6, "id": 0}]
         session.send("Input.dispatchTouchEvent", {"type": event, "touchPoints": points})
 
-    touch("touchStart", -1, math.e-2)
+    touch("touchStart", -1, math.e-2, offset=-12)
     touch("touchMove", 1, -1)
     session.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
     session.detach()

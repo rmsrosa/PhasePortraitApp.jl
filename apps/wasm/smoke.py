@@ -280,7 +280,6 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     page.touchscreen.tap(plot["x"] + 450 * plot["width"]/740, plot["y"] + 330 * plot["height"]/800)
     idle()
     assert all(abs(a-b) < 0.04 for a, b in zip(read()[:2], seed, strict=True))
-    mobile = read()
     box = field("x derivative")
     rect = box.bounding_box()
     assert abs(rect["x"] - panel["x"] - 69 * panel["width"]/360) < 1
@@ -302,6 +301,16 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
         swipe_up(rect["x"] + 15, rect["y"] + 15, 75)
         assert box.bounding_box()["y"] < rect["y"] - 40
         scroll(-2000)
+        # A finger can land 14 CSS pixels beside the start. On a phone that
+        # is more than 26 pixels in the underlying 740-pixel Strata canvas.
+        x = plot["x"] + 450 * plot["width"]/740 - 14
+        y = plot["y"] + 330 * plot["height"]/800
+        swipe_up(x, y, 40)
+        r = canvas.evaluate("c => c.plotRect")
+        expected = (-3 + 6*(x-r["left"])/r["width"], 4 - 8*(y-40-r["top"])/r["height"])
+        assert canvas.get_attribute("data-orbits") == "1"
+        assert all(abs(a-b) < 0.04 for a, b in zip(read()[:2], expected, strict=True))
+    mobile = read()
     box.fill("y+")
     resize(844, 390)
     assert box.input_value() == "y+" and read() == mobile

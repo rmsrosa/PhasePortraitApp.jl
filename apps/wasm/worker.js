@@ -99,7 +99,7 @@ onmessage = async ({data}) => {
     }
     if (data.view) ex.navigate(state, ...data.view);
     const orbits = ex.frame(state, data.x ?? -1, data.y ?? -1, data.flags ?? 0,
-                            data.wheel ?? 0, data.panelHeight);
+                            data.wheel ?? 0, data.panelHeight, data.touchScale ?? 1);
     panel.frameHeight = data.panelHeight;
     const pixels = new Uint8ClampedArray(ex.memory.buffer, 0, 1100*800*4).slice();
     const ms = performance.now()-t;

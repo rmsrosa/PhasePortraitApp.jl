@@ -216,7 +216,9 @@ bindPlotGestures(canvas, plotRect, () => plot.equal, view => {
   pointer(point, 3);
   pointer(point, 0);
 }, {
-  start: e => pointer(position(e, canvas), 5), // held, grab only
+  // Convert the touch radius from CSS pixels to the fixed Strata canvas.
+  start: e => pointer({...position(e, canvas),
+                       touchScale:canvas.width / canvas.getBoundingClientRect().width}, 5),
   move: e => pointer(position(e, canvas), 1, true),
   end: e => pointer(e ? position(e, canvas) : {x:-1, y:-1}, 0)
 });
