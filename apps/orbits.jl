@@ -40,15 +40,22 @@ function orbit_parts(parts, placement)
     return [append!(joined, parts[2])]
 end
 
-# Use the selection index even when a preceding solve failed.
+# A solve can contribute zero, one or two paths. Carry its original index
+# through rendering and hit testing, independent of palette and direction.
+function indexed_orbits(cache, seeds, placement=SPREAD_ARROWS)
+    return ((path, i) for (i, seed) in enumerate(seeds)
+            for path in orbit_parts(cache.solutions[seed], placement))
+end
+
+indexed_diagram_orbits(orbits) = ((o.path, i) for (i, o) in enumerate(orbits) if length(o.path) > 1)
+
 function visible_orbits(cache, seeds, palette, placement=SPREAD_ARROWS)
     return ((path, palette[mod1(i, length(palette))])
-            for (i, seed) in enumerate(seeds) for path in orbit_parts(cache.solutions[seed], placement))
+            for (path, i) in indexed_orbits(cache, seeds, placement))
 end
 
 function diagram_series(orbits, palette)
-    return ((o.path, palette[mod1(i, length(palette))])
-            for (i, o) in enumerate(orbits) if length(o.path) > 1)
+    return ((path, palette[mod1(i, length(palette))]) for (path, i) in indexed_diagram_orbits(orbits))
 end
 
 # Clip in data space before converting to Float32 screen coordinates.
@@ -131,4 +138,43 @@ function arrow_steps(path, bounds, count, placement=count == 0 ? SPREAD_ARROWS :
         previous += arc
     end
     return steps
+end
+
+# Hit-test rendered line segments, including long steps with no nearby sample.
+# Work in pixels so anisotropic axes and zoom do not change the grab radius.
+function nearest_orbit(series, seeds, show_starts, bounds, width, height, point)
+    a,b,c,d = bounds
+    x,y = point
+    dx(u) = (u-x)/(b-a)*width
+    dy(v) = (v-y)/(d-c)*height
+    best = 7.0^2
+    index = 0
+    # Give an explicit start marker priority, even on overlapping trajectories.
+    if show_starts
+        for (i, (u,v)) in enumerate(seeds)
+            a <= u <= b && c <= v <= d || continue
+            distance = dx(u)^2 + dy(v)^2
+            if distance <= best
+                best, index = distance, i
+            end
+        end
+        index != 0 && return index
+    end
+    for (path, i) in series
+        for j in 2:length(path)
+            segment = clip_segment(path[j-1]..., path[j]..., bounds)
+            isnothing(segment) && continue
+            u,v,r,s = segment
+            p,q = dx(u),dy(v)
+            h,k = dx(r)-p,dy(s)-q
+            norm2 = h*h + k*k
+            norm2 > 0 || continue
+            t = clamp(-(p*h + q*k)/norm2, 0., 1.)
+            distance = (p+t*h)^2 + (q+t*k)^2
+            if distance <= best
+                best, index = distance, i
+            end
+        end
+    end
+    return index
 end

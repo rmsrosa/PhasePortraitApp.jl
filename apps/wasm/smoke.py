@@ -15,7 +15,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from gesture_smoke import check_gestures
+from gesture_smoke import check_gestures, drag_orbit, touch_orbit
 from export_smoke import check_exports
 
 root = Path(__file__).resolve().parent
@@ -394,6 +394,15 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     assert canvas.get_attribute("data-orbits") == "2"
     assert down[1] > down[-1] and abs(down[-1]-0.06) < 0.01
     assert branch_at(down[0], 1, [189,222,96])
+
+    def check_motion():
+        idle()
+        assert branch_at(0.5, 0.4, [159,164,255]) and read() == down
+
+    drag_orbit(page, rect["left"], rect["top"], rect["width"], rect["height"], check_motion)
+    idle()
+    assert canvas.get_attribute("data-orbits") == "2" and read() == down
+    assert branch_at(1.25, 0.75, [159,164,255])
     scroll(2000)
     page.mouse.click(34, 624)  # Hold parameter
     idle()
@@ -626,6 +635,11 @@ with tempfile.TemporaryDirectory() as site, sync_playwright() as pw:
     assert parameters() == [1]
     edit("f(t,x)", "t-x")
     rect = canvas.evaluate("c => c.plotRect")
+    if browser.browser_type.name == "chromium":
+        touch_orbit(page, rect["left"], rect["top"], rect["width"], rect["height"])
+        idle()
+        assert canvas.get_attribute("data-orbits") == "2"
+        assert abs(read()[0]-1) < 0.04 and abs(read()[1]+1) < 0.04
     page.mouse.click(rect["left"] + 0.25*rect["width"], rect["top"] + 0.25*rect["height"])
     idle()
     assert canvas.get_attribute("data-orbits") == "4"

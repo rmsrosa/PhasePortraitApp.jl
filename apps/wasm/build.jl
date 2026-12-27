@@ -31,6 +31,7 @@ function frame(b::Browser, x::Float32, y::Float32, flags::Int32, wheel::Float32,
     input.mouse_y = y
     input.mouse_down = (flags & 1) != 0
     input.mouse_clicked = (flags & 2) != 0
+    b.viewer.grab_only = (flags & 4) != 0
     panel!(ui, v) = browser_controls!(ui, v, panel_height)
     # A selection closes the list for the next frame while this frame still draws it.
     list_visible = b.viewer.examples_open

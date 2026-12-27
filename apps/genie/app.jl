@@ -44,8 +44,9 @@ end
 
 function orbit_traces!(data, series, markers, bounds, opts)
     directions = Any[]
-    for (path, color) in series
-        push!(data, (; trace((path,), color, 2.6)..., name="Orbit"))
+    for (path, index) in series
+        color = opts.orbits[mod1(index, length(opts.orbits))]
+        push!(data, (; trace((path,), color, 2.6)..., name="Orbit", meta=(seed=index-1,)))
         push!(directions, direction_trace(path, bounds, color, opts.count, opts.size, opts.placement))
     end
     append!(data, directions)
@@ -89,7 +90,7 @@ function figure_for(s, p, seeds, cache, opts, manifolds, visible, colors)
     data = Any[trace(s.field, opts.field, 1.1), trace(s.dx, opts.dx, 2; dash="dash"),
                trace(s.dy, opts.dy, 2; dash=opts.classic ? "dash" : "dot")]
     isnothing(manifolds) || manifold_traces!(data, manifolds, p, opts, visible, colors)
-    orbit_traces!(data, visible_orbits(cache, markers, opts.orbits, opts.placement), markers, p.bounds, opts)
+    orbit_traces!(data, indexed_orbits(cache, markers, opts.placement), markers, p.bounds, opts)
     shapes = Any[]
     if opts.classic
         points = fixedpoints(p, cache)
@@ -174,7 +175,7 @@ function diagram_figure(model, d, field, orbits, seeds, opts, slice)
         end
     end
     if !isempty(seeds)
-        orbit_traces!(data, diagram_series(orbits, opts.orbits), seeds, diagram_bounds(model), opts)
+        orbit_traces!(data, indexed_diagram_orbits(orbits), seeds, diagram_bounds(model), opts)
     end
     axis(lo, hi, label) = (; range=[lo,hi], title=(text=label,), fixedrange=true,
                              gridcolor="#e3ebf0", zerolinecolor="#8399aa")
@@ -526,7 +527,7 @@ end
 
 # Navigation already coalesces input and waits for each acknowledgement.
 # Stipple's default 300 ms debounce would add that delay to every round trip.
-@debounce Explorer (view_request, view_mode, ode_command, ode_inputs, ode_starts, scalar_command, scalar_inputs, diagram_starts) 0
+@debounce Explorer (starts, view_request, view_mode, ode_command, ode_inputs, ode_starts, scalar_command, scalar_inputs, diagram_starts) 0
 
 # Plotly's point-click event snaps to traces. Map the plot background instead.
 @mounted Explorer raw"""
@@ -570,17 +571,53 @@ function coordinates(e) {
     return [x.p2d(u), y.p2d(v)]
 }
 const inspection = document.querySelector('#inspection')
-const selectSeed = e => {
-  const point = coordinates(e)
-  if (!point) return
-  if (this.view_mode === 3) return
-  if (this.view_mode === 4) {
-    this.ode_starts = [...(this.ode_multiple ? this.ode_starts : []), ...point]
-    return
+// Measure the visible polylines in Plotly pixels. A seed can own two paths
+// or none, and colors repeat, so use the original index carried by the trace.
+function nearestOrbit(g, point) {
+  const {xaxis:x, yaxis:y} = g._fullLayout
+  const px = x.d2p(point[0]), py = y.d2p(point[1])
+  let index = -1, best = 7*7
+  const starts = g.data.find(t => t.name === 'Start')
+  if (starts) {
+    for (let i = 0; i < starts.x.length; i++) {
+      const u = x.d2p(starts.x[i]), v = y.d2p(starts.y[i])
+      if (u<0 || u>x._length || v<0 || v>y._length) continue
+      const d = (u-px)**2 + (v-py)**2
+      if (d <= best) { best = d; index = i }
+    }
+    if (index >= 0) return index
   }
+  for (const trace of g.data) {
+    if (!Number.isInteger(trace.meta?.seed)) continue
+    let u, v
+    for (let i = 0; i < trace.x.length; i++) {
+      if (trace.x[i] == null || trace.y[i] == null) { u = undefined; continue }
+      const a = x.d2p(trace.x[i]), b = y.d2p(trace.y[i])
+      if (u !== undefined && (a !== u || b !== v)) {
+        const dx = a-u, dy = b-v
+        const t = Math.max(0, Math.min(1, ((px-u)*dx + (py-v)*dy)/(dx*dx + dy*dy)))
+        const r = u+t*dx, s = v+t*dy
+        const d = (r-px)**2 + (s-py)**2
+        if (d <= best && r>=0 && r<=x._length && s>=0 && s<=y._length) {
+          best = d
+          index = trace.meta.seed
+        }
+      }
+      u = a
+      v = b
+    }
+  }
+  return index
+}
+let drag = null
+const selectSeed = (e, grabOnly=false) => {
+  drag = null
+  const point = coordinates(e)
+  if (!point || this.view_mode === 3) return
+  const g = chart.querySelector('.js-plotly-plot')
+  const {xaxis:x, yaxis:y} = g._fullLayout
+  inspection.textContent = ''
   if (this.view_mode === 2) {
-    const g = chart.querySelector('.js-plotly-plot')
-    const {xaxis:x, yaxis:y} = g._fullLayout
     for (const a of g.layout.annotations || []) {
       if (!a.hovertext) continue
       const dx = x.d2p(point[0])-x.d2p(a.x), dy = y.d2p(point[1])-y.d2p(a.y)
@@ -589,15 +626,9 @@ const selectSeed = e => {
         return
       }
     }
-    inspection.textContent = ''
-    if (this.diagram_multiple && this.hold_parameter && this.diagram_starts.length)
-      point[0] = this.diagram_starts.at(-2)
-    this.diagram_starts = [...(this.diagram_multiple ? this.diagram_starts : []), ...point]
-  } else {
-    const g = chart.querySelector('.js-plotly-plot')
+  } else if (this.view_mode === 1) {
     const eq = g.data.find(t => t.name === 'Equilibria')
     if (eq) {
-      const {xaxis:x, yaxis:y} = g._fullLayout
       const i = eq.x.findIndex((px, i) =>
         Math.hypot(x.d2p(px)-x.d2p(point[0]), y.d2p(eq.y[i])-y.d2p(point[1])) <= 10)
       if (i >= 0) {
@@ -605,14 +636,61 @@ const selectSeed = e => {
         return
       }
     }
-    inspection.textContent = ''
-    this.starts = [...(this.multiple ? this.starts : []), ...point]
   }
+  const key = this.view_mode === 1 ? 'starts' : this.view_mode === 2 ? 'diagram_starts' : 'ode_starts'
+  const seeds = this[key]
+  const index = nearestOrbit(g, point)
+  if (index >= 0 && 2*index < seeds.length) {
+    drag = {key, offset:2*index, x:e.clientX, y:e.clientY, id:e.pointerId, last:-Infinity}
+    return
+  }
+  if (grabOnly) return
+  const multiple = this.view_mode === 1 ? this.multiple :
+                   this.view_mode === 2 ? this.diagram_multiple : this.ode_multiple
+  if (this.view_mode === 2 && multiple && this.hold_parameter && seeds.length)
+    point[0] = seeds.at(-2)
+  this[key] = [...(multiple ? seeds : []), ...point]
 }
-// Plotly can synthesize a second click on devices with touch and a mouse.
+const moveOrbit = (e, final=false) => {
+  if (!drag || drag.id !== e.pointerId) return
+  if (!drag.moving && Math.hypot(e.clientX-drag.x, e.clientY-drag.y) <= 2) return
+  drag.moving = true
+  const point = coordinates(e)
+  if (!point || this[drag.key].length <= drag.offset) return
+  // Limit round trips during motion, but always send the release position.
+  const now = performance.now()
+  clearTimeout(drag.timer)
+  const delay = 60 - (now - drag.last)
+  if (!final && delay > 0) {
+    const held = drag
+    held.timer = setTimeout(() => { if (drag === held) moveOrbit(e, true) }, delay)
+    return
+  }
+  drag.last = now
+  const seeds = this[drag.key].slice()
+  if (drag.key === 'diagram_starts' && this.diagram_multiple && this.hold_parameter)
+    point[0] = seeds[drag.offset]
+  if (seeds[drag.offset] === point[0] && seeds[drag.offset+1] === point[1]) return
+  seeds.splice(drag.offset, 2, ...point)
+  this[drag.key] = seeds
+}
 chart.addEventListener('pointerdown', e => {
-  if (e.pointerType !== 'touch' && e.isPrimary && e.button === 0) selectSeed(e)
+  if (e.pointerType === 'touch' || !e.isPrimary || e.button !== 0) return
+  selectSeed(e)
+  if (drag) chart.setPointerCapture(e.pointerId)
 }, true)
+chart.addEventListener('pointermove', e => {
+  if (drag && (e.buttons & 1)) moveOrbit(e)
+}, true)
+chart.addEventListener('pointerup', e => {
+  if (drag && drag.id === e.pointerId) {
+    moveOrbit(e, true)
+    drag = null
+  }
+}, true)
+chart.addEventListener('lostpointercapture', e => {
+  if (drag?.id === e.pointerId) drag = null
+})
 const plotRect = () => chart.querySelector('.nsewdrag')?.getBoundingClientRect()
 // Plotly.react carries the old scaleanchor input ranges across figures.
 // Recompute them from the new limits instead of expanding the zoomed axes.
@@ -632,11 +710,15 @@ const sendView = () => {
   pending = null
 }
 this.$watch('view_ack', () => { busy = false; sendView() })
-this.$watch('view_mode', () => { pending = null })
+this.$watch('view_mode', () => { pending = null; drag = null })
 bindPlotGestures(chart, plotRect, () => this.view_mode === 1 && this.equal, view => {
   pending = pending ? composeViews(pending, view) : view
   sendView()
-}, selectSeed)
+}, e => { selectSeed(e); drag = null }, {
+  start: e => selectSeed(e, true),
+  move: e => moveOrbit(e),
+  end: e => { if (e) moveOrbit(e, true); drag = null }
+})
 document.addEventListener('pointermove', e => {
   const point = coordinates(e)
   cursor.textContent = point ? point.map(x => Number(x.toPrecision(4))).join(', ') : ' , '

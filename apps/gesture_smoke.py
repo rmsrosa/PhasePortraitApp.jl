@@ -150,3 +150,30 @@ def check_gestures(page, target, rect, bounds_js, disable_equal):
     changed(1, 0.5)
     wheel(0, 100*math.log(2), True)
     changed(2, 2)
+
+
+def drag_orbit(page, left, top, width, height, check_motion):
+    """Grab the interior of the first pitchfork orbit, offset by four pixels."""
+    start = (left + 0.75*width + 4, top + 0.34*height)
+    page.mouse.click(*start)
+    page.mouse.move(*start)
+    page.mouse.down()
+    page.mouse.move(left + 0.625*width, top + 0.4375*height, steps=5)
+    check_motion()
+    page.mouse.move(left + 0.8125*width, top + 0.375*height, steps=4)
+    page.mouse.up()
+    page.mouse.move(left + width/2, top + height/2)
+
+
+def touch_orbit(page, left, top, width, height):
+    """Drag the backward half of x(t) = t-1+exp(-t) by touch."""
+    session = page.context.new_cdp_session(page)
+
+    def touch(event, t, x):
+        points = [{"x": left + width*(6+t)/12, "y": top + height*(3-x)/6, "id": 0}]
+        session.send("Input.dispatchTouchEvent", {"type": event, "touchPoints": points})
+
+    touch("touchStart", -1, math.e-2)
+    touch("touchMove", 1, -1)
+    session.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    session.detach()

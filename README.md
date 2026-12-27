@@ -142,7 +142,7 @@ both sides of the root even though the graph touches the axis there.
 
 Choose **Non-autonomous**. Enter
 `f(t,x)` for the equation `x′ = f(t,x)`. Time runs horizontally and state
-vertically. Click or tap at any `(t₀, x₀)` to add a solution. By default,
+vertically. Click or tap an empty point `(t₀, x₀)` to add a solution. By default,
 the solver runs in both directions for 12 time units each way. Use
 **Duration**, **Integration direction** and the single or multiple trajectory
 controls to change this.
@@ -249,8 +249,9 @@ orbit arrows point vertically. For the supercritical pitchfork, try
 click once, enable **Hold parameter**, then click at different heights. Each
 click uses the exact parameter of the last start. If there are no starts,
 the next click sets the parameter. Turn the hold off to choose another line.
-**Single trajectory** releases the hold and replaces the orbit with each
-click. **Clear orbits** removes all starts.
+When dragging an existing orbit with the hold on, only its initial height
+changes. **Single trajectory** releases the hold and replaces the orbit when
+you click an empty spot. **Clear orbits** removes all starts.
 Use **Grid density**, **Direction field** and **Trajectory** independently
 of the phase portrait. Changing the equation, example or sweep clears the
 diagram starts. Editing fixed values recalculates their orbits.
@@ -374,8 +375,15 @@ or homoclinic orbit.
 ## Navigating the plot
 
 Move two fingers together to pan. Spread them to zoom in or pinch them
-to zoom out. A single tap or click sets a starting point except in the automatic phase line. The four axis
-fields update together. The selected orbits keep their model coordinates.
+to zoom out. The four axis fields update together. The selected orbits
+keep their model coordinates during navigation.
+
+In **Planar system**, **Bifurcation** and **Non-autonomous**, click or tap
+empty space to set a starting point. To move an orbit, press on or close to
+the curve and drag with the mouse or one finger. The pointer becomes its
+new starting point and the solution is recomputed as you move. The other
+orbits keep their positions and colors. A click on a curve without dragging
+leaves it unchanged. The automatic **Phase line** has no movable starts.
 
 With **Equal x and y units** on, gestures zoom both axes by the same factor. This
 keeps the plot rectangle stable and a unit the same size on each axis.
@@ -403,8 +411,8 @@ SDL2 at startup on macOS. If the driver does not send contacts, use
 
 ## Using the portrait
 
-- In **Single trajectory**, each click replaces the starting point. In
-  **Multiple trajectories**, each click adds an orbit. Returning to single
+- Clicking empty space replaces the starting point in **Single trajectory**
+  and adds an orbit in **Multiple trajectories**. Returning to single
   mode keeps the latest point. **Clear orbits** removes all starting points.
 - **Show starting points** is on by default. Turn it off to hide the solid
   dots in plots and exports while retaining the orbits and arrows.

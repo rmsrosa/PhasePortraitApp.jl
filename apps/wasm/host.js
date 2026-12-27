@@ -215,6 +215,10 @@ bindPlotGestures(canvas, plotRect, () => plot.equal, view => {
   const point = position(e, canvas);
   pointer(point, 3);
   pointer(point, 0);
+}, {
+  start: e => pointer(position(e, canvas), 5), // held, grab only
+  move: e => pointer(position(e, canvas), 1, true),
+  end: e => pointer(e ? position(e, canvas) : {x:-1, y:-1}, 0)
 });
 
 // Wait for the gesture direction before operating a control. A vertical

@@ -6,7 +6,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from gesture_smoke import check_gestures
+from gesture_smoke import check_gestures, drag_orbit, touch_orbit
 from export_smoke import check_exports
 
 
@@ -51,7 +51,8 @@ with sync_playwright() as playwright:
     check("g.data.at(-2).x[0] !== 2 && g.data.at(-2).x[0] === g.data[3].x[0]")
     check("g.data.at(-1).x[0] === 0 && g.data.at(-1).y[0] === 0")
     page.get_by_label("Multiple trajectories").check()
-    page.locator(".nsewdrag").click(position={"x": 150, "y": 130})
+    # Click away from the limit cycle to create a distinct trajectory.
+    plot.click(position={"x": box["width"]*0.55, "y": box["height"]/2})
     check("g.data.at(-2).x.length === 2 && g.data[3].line.color !== g.data[4].line.color")
     page.get_by_label("Single trajectory").check()
     check("g.data.at(-2).x.length === 1")
@@ -210,6 +211,12 @@ with sync_playwright() as playwright:
     start(-1, 1.5)
     check("g.data.at(-1).name === 'Start' && g.data.at(-1).x.length === 2")
     check("g.data[4].line.color !== g.data[5].line.color && g.data[7].y[1] < g.data[7].y[0]")
+    def check_motion():
+        check("Math.abs(g.data[4].x[0] - 0.5) < 0.02 && g.data.at(-1).x.length === 2")
+
+    drag_orbit(page, rect["x"], rect["y"], rect["width"], rect["height"], check_motion)
+    check("Math.abs(g.data[4].x[0] - 1.25) < 0.02 && Math.abs(g.data[4].y[0] - 0.5) < 0.02")
+    check("g.data.at(-1).x.length === 2 && Math.abs(g.data[5].x[0]+1) < 0.02")
     panel.get_by_label("Trajectory", exact=True).uncheck()
     check("g.data.length === 4")
     panel.get_by_label("Trajectory", exact=True).check()
@@ -362,6 +369,10 @@ with sync_playwright() as playwright:
     panel.get_by_label("Equation examples").select_option("2")
     check("g.data[1].x.every((t,i) => t === null || Math.abs(t-g.data[1].y[i])<1e-6)")
     check("g.data[2].x.every((t,i) => t === null || Math.abs(t-g.data[2].y[i]-1)<1e-6)")
+    if browser.browser_type.name == "chromium":
+        rect = plot.bounding_box()
+        touch_orbit(page, rect["x"], rect["y"], rect["width"], rect["height"])
+        check("g.data.at(-1).x.length === 1 && Math.abs(g.data.at(-1).x[0]-1) < 0.04 && Math.abs(g.data.at(-1).y[0]+1) < 0.04")
     plot.click(position={"x": 125, "y": 160})
     check("g.data.at(-1).x.length === 2 && g.data.filter(t=>t.name==='Orbit').length === 4")
     panel.get_by_label("x″ = 0", exact=False).uncheck()

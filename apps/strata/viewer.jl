@@ -5,10 +5,10 @@ include("../presentation.jl")
 include("../navigation.jl")
 
 const APP_VERSION = "v$(pkgversion(PhasePortraitApp))"
-const VIEW_TITLES = ("Planar system  $APP_VERSION    /    Click to set the initial point",
-                     "Bifurcation  $APP_VERSION    /    Click to start an orbit",
+const VIEW_TITLES = ("Planar system  $APP_VERSION    /    Click to start or drag an orbit",
+                     "Bifurcation  $APP_VERSION    /    Click to start or drag an orbit",
                      "Phase line  $APP_VERSION    /    x' = f(x)",
-                     "Non-autonomous  $APP_VERSION    /    Click to start x(t)")
+                     "Non-autonomous  $APP_VERSION    /    Click to start or drag an orbit")
 const TAB_LINES = (("Planar","system"), ("Bifurcation",), ("Phase line",), ("Non-","autonomous"))
 const TAB_SLOTS = fill("", length(TAB_LINES))
 const CANVAS = widget_id("portrait")
@@ -19,7 +19,15 @@ const ORBIT_COLORS = (rgba(159,164,255), rgba(189,222,96), rgba(215,147,255),
 include("bifurcation.jl")
 include("scalar.jl")
 
+Base.@kwdef mutable struct OrbitDrag
+    index::Int = 0
+    origin::Point = (0.,0.)
+    moving::Bool = false
+end
+
 Base.@kwdef mutable struct Viewer
+    drag::OrbitDrag = OrbitDrag()
+    grab_only::Bool = false
     screen::Int32 = 1
     examples_open::Bool = false
     style::Int32 = 1
@@ -465,16 +473,49 @@ function draw_direction!(list, from, to, px, py, color, size)
     draw!(list, head, Fill(color))
 end
 
-function select_seed!(v, box, bounds, input, interactive)
-    if interactive && input.mouse_clicked
+# A press on a visible orbit reserves its slot. A click without motion
+# leaves even an interior point on a long trajectory unchanged.
+function grab_orbit!(v, ed, box, bounds, input, point)
+    ed.trajectory && !isempty(ed.seeds) || return false
+    if ed isa DiagramEditor
+        series = indexed_diagram_orbits(ed.model.orbits.value)
+        index = nearest_orbit(series, ed.seeds, v.show_starts, bounds, box.w, box.h, point)
+    else
+        all(seed -> haskey(ed.cache.solutions, seed), ed.seeds) || return false
+        paths = indexed_orbits(ed.cache, ed.seeds)
+        index = nearest_orbit(paths, ed.seeds, v.show_starts, bounds, box.w, box.h, point)
+    end
+    index == 0 && return false
+    if input.mouse_down
+        v.drag.index = index
+        v.drag.origin = (input.mouse_x, input.mouse_y)
+        v.drag.moving = false
+    end
+    return true
+end
+
+function select_seed!(v, ed, box, bounds, input, interactive)
+    interactive || return
+    drag = v.drag
+    if input.mouse_clicked || v.grab_only
         point = cursor_point(box, bounds, input)
-        if !isnothing(point)
-            if v isa DiagramEditor && v.mode == 2 && v.hold_parameter && !isempty(v.seeds)
-                point = (last(v.seeds)[1], point[2])
-            end
-            v.mode == 1 && empty!(v.seeds)
-            push!(v.seeds, point)
+        isnothing(point) && return
+        grab_orbit!(v, ed, box, bounds, input, point) && return
+        v.grab_only && return
+        if ed isa DiagramEditor && ed.mode == 2 && ed.hold_parameter && !isempty(ed.seeds)
+            point = (last(ed.seeds)[1], point[2])
         end
+        ed.mode == 1 && empty!(ed.seeds)
+        push!(ed.seeds, point)
+    elseif drag.index in eachindex(ed.seeds)
+        drag.moving |= hypot(input.mouse_x-drag.origin[1], input.mouse_y-drag.origin[2]) > 2
+        drag.moving || return
+        point = cursor_point(box, bounds, input)
+        isnothing(point) && return
+        if ed isa DiagramEditor && ed.mode == 2 && ed.hold_parameter
+            point = (ed.seeds[drag.index][1], point[2])
+        end
+        ed.seeds[drag.index] = point
     end
 end
 
@@ -664,7 +705,7 @@ function portrait!(list, v, box, input, interactive, atlas)
             draw_branches!(list, ed, bounds, px, py, palette, box)
         end
         hit = critical_markers!(list, ed, box, px, py, palette, classic, input, interactive, atlas)
-        hit || select_seed!(ed, box, bounds, input, interactive)
+        hit || select_seed!(v, ed, box, bounds, input, interactive)
         if ed.trajectory
             orbits = diagram_orbits!(model, ed.seeds, DIRECTIONS[ed.direction])
             draw_orbits!(list, diagram_series(orbits, ORBIT_COLORS), ed.seeds, bounds, px, py, v)
@@ -687,7 +728,7 @@ function portrait!(list, v, box, input, interactive, atlas)
             end
         end
     end
-    inspected || select_seed!(v, box, v.bounds, input, interactive)
+    inspected || select_seed!(v, v, box, v.bounds, input, interactive)
     layers = layers!(v.cache, p, v.seeds)
     v.failed = trajectory_failed(p, layers, length(v.seeds))
     for path in layers.field
@@ -743,9 +784,14 @@ function render!(list, v, ui, width, height, metrics; panel! = controls!)
     end_base!(ui, list)
     draw_tab_labels!(list, ui, v.screen)
     r, active = begin_canvas!(ui, list, CANVAS)
+    if !active || ui.input.mouse_clicked || v.grab_only
+        v.drag.index = 0
+    end
     if r.w > 100 && r.h > 80
         portrait!(list, v, viewport(r,v), ui.input, active, ui.atlas)
     end
+    ui.input.mouse_down || (v.drag.index = 0)
+    v.grab_only = false
     end_canvas!(ui, list)
     end_overlays!(ui, list)
 end
