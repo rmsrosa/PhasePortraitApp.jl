@@ -69,12 +69,17 @@ end
 in_plot(box, x, y) = box.x <= x <= box.x+box.w && box.y <= y <= box.y+box.h
 
 function navigate_input!(nav, v, box, input, fingers)
+    v.grab_only = false
     old = nav.previous
     x, y = Float64(input.mouse_x), Float64(input.mouse_y)
     ctrl = !iszero(input.key_mod & Strata.MOD_CTRL)
     if isnothing(fingers) || (!fingers.direct && ctrl)
         nav.previous = nothing
         nav.start = nothing
+        if !isnothing(old) && old.direct && nav.active
+            input.mouse_down = false
+            v.drag.index = 0
+        end
         if !isnothing(nav.tap)
             input.mouse_x, input.mouse_y = nav.tap
             input.mouse_clicked = true
@@ -109,8 +114,18 @@ function navigate_input!(nav, v, box, input, fingers)
     end
     nav.active || return
     input.mouse_clicked = false
-    if f.count != 1 || (!isnothing(nav.tap) && hypot(x-nav.tap[1], y-nav.tap[2]) > 8)
+    if f.count != 1
         nav.tap = nothing
+        v.drag.index = 0
+    elseif f.direct
+        # Reserve an existing curve on first contact. Defer empty-space taps
+        # until release, so the first finger of a pinch cannot create a seed.
+        v.grab_only = isnothing(old) || old.device != f.device
+        if !isnothing(nav.tap) && hypot(x-nav.tap[1], y-nav.tap[2]) > 8
+            nav.tap = nothing
+        end
+        input.mouse_x, input.mouse_y = isnothing(nav.tap) ? (x,y) : nav.tap
+        input.mouse_down = true
     end
     if f.count != 2 || f.vx == f.vy == 0
         nav.start = nothing
@@ -149,6 +164,7 @@ function desktop_renderer(nav)
         else
             nav.previous = nav.start = nav.tap = nothing
             nav.active = false
+            v.drag.index = 0
         end
         render!(list, v, ui, width, height, metrics; panel!)
         export_requested!(v)

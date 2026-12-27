@@ -174,6 +174,23 @@ end
 
 include("../apps/orbits.jl")
 
+@testset "Orbit selection in display pixels" begin
+    bounds = (-5.,5.,-1.,1.)
+    seeds = Point[(-4.,0.), (-4.,0.1)]
+    series = [(Point[(-10.,0.), (10.,0.)], 1), (Point[(-4.,0.1), (4.,0.1)], 2)]
+    hit(point; dots=false) = nearest_orbit(series, seeds, dots, bounds, 500., 200., point)
+    @test hit((0.,-0.06)) == 1 # between distant samples on a clipped segment
+    @test hit((0.,-0.08)) == 0
+    @test hit((0.,0.06)) == 2
+    @test hit((-4.,0.06); dots=true) == 2
+    @test hit((4.16,0.1)) == 0 # beyond the endpoint
+    @test nearest_orbit([(Point[(6.,0.), (8.,0.)], 1)], seeds, false, bounds,
+                        500.,200.,(5.,0.)) == 0
+    @test nearest_orbit([(Point[(0.,0.), (0.,0.)], 1)], seeds, false, bounds,
+                        500.,200.,(0.,0.)) == 0
+    @test nearest_orbit([], seeds, true, bounds, 500.,200.,seeds[1]) == 1
+end
+
 @testset "Forward arrows and orbit colors" begin
     p = Portrait(λ=0.)
     cache = Cache()
@@ -191,6 +208,7 @@ include("../apps/orbits.jl")
     @test isempty(arrow_indices(path, (5.,6.,5.,6.)))
     seeds = Point[(1.,0.), (1e200,1.), (1.,1.), (2.,0.)]
     layers!(cache, Portrait(), seeds)
+    @test last.(collect(indexed_orbits(cache, seeds))) == [1,3,4]
     series = collect(visible_orbits(cache, seeds, (:blue, :green, :purple)))
     @test last.(series) == [:blue, :purple, :blue]
 end

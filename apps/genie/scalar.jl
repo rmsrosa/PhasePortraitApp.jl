@@ -61,7 +61,7 @@ function time_figure(panel, p, seeds, opts, critical, inflection)
     critical && push!(data, (; trace(s.dx,opts.dx,2; dash="longdash")..., name="x′ = 0"))
     inflection && push!(data, (; trace(s.dy,opts.dy,2; dash="dash")..., name="x″ = 0"))
     if p.trajectory && !isempty(seeds)
-        series = visible_orbits(panel.cache, seeds, opts.orbits, opts.placement)
+        series = indexed_orbits(panel.cache, seeds, opts.placement)
         orbit_traces!(data,series,seeds,p.bounds,opts)
     end
     message = trajectory_failed(p,s,length(seeds)) ? PhasePortraitApp.SOLVE_MESSAGE :

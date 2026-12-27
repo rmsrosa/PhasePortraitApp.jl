@@ -240,6 +240,29 @@ function smoke()
     series = collect(visible_orbits(viewer.cache, viewer.seeds, ORBIT_COLORS))
     @assert last(series[1]) != last(series[2])
     @assert all(color -> color != FIXED_COLOR && !(color in COLORS), ORBIT_COLORS)
+    # At λ=0 the first orbit is a circle with radius 1.25. Grab near
+    # its top with the markers hidden, well away from its starting point.
+    viewer.show_starts = false
+    previous_seeds = copy(viewer.seeds)
+    unchanged = last(viewer.cache.orbit.value)
+    input.mouse_x = box.x + box.w*3/7
+    input.mouse_y = box.y + box.h*(4-1.25f0)/8 + 4
+    input.mouse_clicked = input.mouse_down = true
+    frame!()
+    @assert viewer.drag.index == 1 && viewer.seeds == previous_seeds
+    input.mouse_clicked = false
+    input.mouse_y = box.y + box.h/2
+    input.mouse_x = box.x + box.w/2
+    frame!()
+    @assert viewer.seeds == [(0.5,0.), previous_seeds[2]]
+    @assert first(first(viewer.cache.orbit.value)) == (0.5,0.)
+    @assert last(viewer.cache.orbit.value) === unchanged
+    input.mouse_down = false
+    frame!()
+    input.mouse_x += 25
+    frame!()
+    @assert viewer.drag.index == 0 && first(viewer.seeds) == (0.5,0.)
+    viewer.show_starts = true
     viewer.mode = 1
     frame!()
     @assert length(viewer.cache.orbit.value) == 1
@@ -351,6 +374,17 @@ function smoke()
     click_widget("show_starts")
     @assert !viewer.show_starts && frame!() != with_starts
     @assert last(diagram_orbits!(ed.model, ed.seeds)).path === down.path
+    diagram_click(1f0, 0.625f0)
+    @assert ed.seeds == [(1.,0.25), (-1.,1.5)]
+    input.mouse_clicked = input.mouse_down = true
+    frame!()
+    input.mouse_clicked = false
+    input.mouse_x, input.mouse_y = box.x+box.w/2, box.y+box.h*3/8
+    frame!()
+    input.mouse_down = false
+    frame!()
+    @assert ed.seeds == [(1.,0.5), (-1.,1.5)]
+    @assert last(ed.model.orbits.value).path === down.path
     click_widget("show_starts")
     scroll_controls(20f0)
     click_widget("diagram_orbit")

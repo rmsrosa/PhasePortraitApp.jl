@@ -18,7 +18,7 @@ function pinchScales(start, current, equal) {
   return [k ** (ax/Math.max(ax, ay)), k ** (ay/Math.max(ax, ay))];
 }
 
-function bindPlotGestures(element, plotRect, equalUnits, navigate, tap) {
+function bindPlotGestures(element, plotRect, equalUnits, navigate, tap, drag) {
   function point(e, r) {
     return [(e.clientX - r.left)/r.width, 1 - (e.clientY - r.top)/r.height];
   }
@@ -71,7 +71,7 @@ function bindPlotGestures(element, plotRect, equalUnits, navigate, tap) {
 
   // Consume the whole touch sequence. Only a completed single tap selects
   // a seed, even when the second finger arrives long after the first.
-  let active = false, single = null, pinch = null;
+  let active = false, single = null, pinch = null, dragging = false;
   function fingers(touches) {
     if (touches.length !== 2) return null;
     const [a, b] = touches[0].identifier < touches[1].identifier ? touches : [touches[1], touches[0]];
@@ -91,10 +91,19 @@ function bindPlotGestures(element, plotRect, equalUnits, navigate, tap) {
     if (!active) return;
     e.preventDefault();
     e.stopPropagation();
-    if (e.type === 'touchcancel' || touches.length > 1) single = null;
-    if (single && touches.length === 1 &&
-        Math.hypot(single.clientX-touches[0].clientX, single.clientY-touches[0].clientY) > 8)
+    if (e.type === 'touchcancel' || touches.length > 1) {
       single = null;
+      if (dragging) drag.end(null);
+      dragging = false;
+    }
+    if (single && touches.length === 1 &&
+        Math.hypot(single.clientX-touches[0].clientX, single.clientY-touches[0].clientY) > 8) {
+      // A swipe may grab an existing orbit but never adds a starting point.
+      drag.start(single);
+      dragging = true;
+      single = null;
+    }
+    if (dragging && touches.length === 1) drag.move(touches[0]);
     if (!next) {
       pinch = null;
     } else if (!pinch) {
@@ -110,6 +119,8 @@ function bindPlotGestures(element, plotRect, equalUnits, navigate, tap) {
     }
     if (!touches.length) {
       if (single && e.type === 'touchend') tap(single);
+      if (dragging) drag.end(e.changedTouches[0]);
+      dragging = false;
       active = false;
       single = null;
     }

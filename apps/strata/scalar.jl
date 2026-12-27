@@ -85,7 +85,7 @@ function scalar_plot!(list, v, box, px, py, input, interactive, palette, field_c
     first_color = v.style == 1 ? COLORS[2] : rgba(palette.dx...)
     second_color = v.style == 1 ? COLORS[3] : rgba(palette.dy...)
     if ed.timed
-        select_seed!(ed, box, ed.bounds, input, interactive)
+        select_seed!(v, ed, box, ed.bounds, input, interactive)
         layers = layers!(ed.cache, p, ed.seeds)
         ed.failed = trajectory_failed(p, layers, length(ed.seeds))
         for path in layers.field
