@@ -181,6 +181,11 @@ include("../apps/orbits.jl")
     hit(point; dots=false) = nearest_orbit(series, seeds, dots, bounds, 500., 200., point)
     @test hit((0.,-0.06)) == 1 # between distant samples on a clipped segment
     @test hit((0.,-0.08)) == 0
+    touch(point) = nearest_orbit(series, seeds, true, bounds, 500., 200., point, 18.)
+    @test touch((0.,-0.14)) == 1
+    @test touch((0.,-0.19)) == 0
+    @test touch((-3.8,0.09)) == 2 # closer line wins outside the dot itself
+    @test touch((-3.8,0.01)) == 1
     @test hit((0.,0.06)) == 2
     @test hit((-4.,0.06); dots=true) == 2
     @test hit((4.16,0.1)) == 0 # beyond the endpoint

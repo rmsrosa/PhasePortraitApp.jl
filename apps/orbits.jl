@@ -142,12 +142,12 @@ end
 
 # Hit-test rendered line segments, including long steps with no nearby sample.
 # Work in pixels so anisotropic axes and zoom do not change the grab radius.
-function nearest_orbit(series, seeds, show_starts, bounds, width, height, point)
+function nearest_orbit(series, seeds, show_starts, bounds, width, height, point, radius=7.)
     a,b,c,d = bounds
     x,y = point
     dx(u) = (u-x)/(b-a)*width
     dy(v) = (v-y)/(d-c)*height
-    best = 7.0^2
+    best = radius^2
     index = 0
     # Give an explicit start marker priority, even on overlapping trajectories.
     if show_starts
@@ -158,7 +158,7 @@ function nearest_orbit(series, seeds, show_starts, bounds, width, height, point)
                 best, index = distance, i
             end
         end
-        index != 0 && return index
+        index != 0 && best <= 7.0^2 && return index
     end
     for (path, i) in series
         for j in 2:length(path)

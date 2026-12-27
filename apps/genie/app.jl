@@ -573,10 +573,10 @@ function coordinates(e) {
 const inspection = document.querySelector('#inspection')
 // Measure the visible polylines in Plotly pixels. A seed can own two paths
 // or none, and colors repeat, so use the original index carried by the trace.
-function nearestOrbit(g, point) {
+function nearestOrbit(g, point, radius) {
   const {xaxis:x, yaxis:y} = g._fullLayout
   const px = x.d2p(point[0]), py = y.d2p(point[1])
-  let index = -1, best = 7*7
+  let index = -1, best = radius*radius
   const starts = g.data.find(t => t.name === 'Start')
   if (starts) {
     for (let i = 0; i < starts.x.length; i++) {
@@ -585,7 +585,7 @@ function nearestOrbit(g, point) {
       const d = (u-px)**2 + (v-py)**2
       if (d <= best) { best = d; index = i }
     }
-    if (index >= 0) return index
+    if (index >= 0 && best <= 7*7) return index
   }
   for (const trace of g.data) {
     if (!Number.isInteger(trace.meta?.seed)) continue
@@ -639,7 +639,7 @@ const selectSeed = (e, grabOnly=false) => {
   }
   const key = this.view_mode === 1 ? 'starts' : this.view_mode === 2 ? 'diagram_starts' : 'ode_starts'
   const seeds = this[key]
-  const index = nearestOrbit(g, point)
+  const index = nearestOrbit(g, point, grabOnly ? 18 : 7)
   if (index >= 0 && 2*index < seeds.length) {
     drag = {key, offset:2*index, x:e.clientX, y:e.clientY, id:e.pointerId, last:-Infinity}
     return

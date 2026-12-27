@@ -24,7 +24,8 @@ function start(n::Int32)
     return Browser(Viewer(system=PhasePortraitApp.DEFAULT_SYSTEM), ui, DrawList(16384), Framebuffer(1100,800))
 end
 
-function frame(b::Browser, x::Float32, y::Float32, flags::Int32, wheel::Float32, panel_height::Float32)
+function frame(b::Browser, x::Float32, y::Float32, flags::Int32, wheel::Float32,
+               panel_height::Float32, touch_scale::Float32)
     input = b.ui.input
     input.wheel_y = wheel
     input.mouse_x = x
@@ -32,6 +33,7 @@ function frame(b::Browser, x::Float32, y::Float32, flags::Int32, wheel::Float32,
     input.mouse_down = (flags & 1) != 0
     input.mouse_clicked = (flags & 2) != 0
     b.viewer.grab_only = (flags & 4) != 0
+    b.viewer.drag.touch_scale = touch_scale > 0 ? touch_scale : 1f0
     panel!(ui, v) = browser_controls!(ui, v, panel_height)
     # A selection closes the list for the next frame while this frame still draws it.
     list_visible = b.viewer.examples_open
@@ -93,7 +95,7 @@ _bake_charset!(atlas, UInt32.(collect("ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥ�
 write(joinpath(OUT, "atlas.bin"), encode_glass_atlas(atlas))
 const E = WasmTarget.Entry
 entries = [E(reserve, (Int32,)), E(start, (Int32,)),
-           E(frame, (Browser, Float32, Float32, Int32, Float32, Float32)), E(edit, (Browser, Int32, Int32)),
+           E(frame, (Browser, Float32, Float32, Int32, Float32, Float32, Float32)), E(edit, (Browser, Int32, Int32)),
            E(navigate, (Browser, Float64, Float64, Float64, Float64)),
            E(samples, (Browser,)), E(example_index, (Browser,)), E(parameters, (Browser,))]
 println("Compiling")

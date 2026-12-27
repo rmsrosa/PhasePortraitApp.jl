@@ -86,7 +86,11 @@ function bindPlotGestures(element, plotRect, equalUnits, navigate, tap, drag) {
     const next = fingers(touches);
     if (!active && e.type === 'touchstart') {
       active = inside(next?.center ?? touches[0], plotRect());
-      if (active && touches.length === 1) single = touches[0];
+      if (active && touches.length === 1) {
+        // Save the contact coordinates before the browser updates its touch list.
+        const {clientX, clientY} = touches[0];
+        single = {clientX, clientY};
+      }
     }
     if (!active) return;
     e.preventDefault();

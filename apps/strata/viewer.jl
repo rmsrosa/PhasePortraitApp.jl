@@ -23,6 +23,7 @@ Base.@kwdef mutable struct OrbitDrag
     index::Int = 0
     origin::Point = (0.,0.)
     moving::Bool = false
+    touch_scale::Float32 = 1f0
 end
 
 Base.@kwdef mutable struct Viewer
@@ -477,13 +478,15 @@ end
 # leaves even an interior point on a long trajectory unchanged.
 function grab_orbit!(v, ed, box, bounds, input, point)
     ed.trajectory && !isempty(ed.seeds) || return false
+    # Only a one-finger drag gets a larger target. Taps still place close starts.
+    radius = v.grab_only ? 18.0 * v.drag.touch_scale : 7.0
     if ed isa DiagramEditor
         series = indexed_diagram_orbits(ed.model.orbits.value)
-        index = nearest_orbit(series, ed.seeds, v.show_starts, bounds, box.w, box.h, point)
+        index = nearest_orbit(series, ed.seeds, v.show_starts, bounds, box.w, box.h, point, radius)
     else
         all(seed -> haskey(ed.cache.solutions, seed), ed.seeds) || return false
         paths = indexed_orbits(ed.cache, ed.seeds)
-        index = nearest_orbit(paths, ed.seeds, v.show_starts, bounds, box.w, box.h, point)
+        index = nearest_orbit(paths, ed.seeds, v.show_starts, bounds, box.w, box.h, point, radius)
     end
     index == 0 && return false
     if input.mouse_down
