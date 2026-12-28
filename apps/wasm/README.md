@@ -42,8 +42,8 @@ of the controls to download SVG, PNG or TikZ source (.tex), or print to PDF.
 ## Local build
 
 This is a separate Julia **build** environment. It follows the
-[Strata compilation guide](https://github.com/dustinthomas/Strata.jl/blob/31da1fa9aaf7c3b2869395fac8ca11629715ff15/docs/src/guides/wasm.md)
-and pins Strata by commit because it uses internal font helpers from
+[Strata compilation guide](https://github.com/dustinthomas/Strata.jl/blob/v1.7.0/docs/src/guides/wasm.md)
+and pins Strata 1.7.0 by commit because it uses the font atlas codec from
 `examples/web/element_viewer`. Keep `LocalPreferences.toml` beside this project.
 Use system FreeType on the build machine. Use Julia 1.12.7 explicitly for
 these commands. No change to the Juliaup default or to the other projects
@@ -177,9 +177,9 @@ Text inputs use browser fonts. Strata slider labels use the baked atlas,
 including basic Greek letters. Other scripts may show a fallback glyph on
 the canvas even if they display correctly in the text boxes.
 
-[Element Viewer](https://github.com/dustinthomas/Strata.jl/tree/31da1fa9aaf7c3b2869395fac8ca11629715ff15/examples/web/element_viewer)
+[Element Viewer](https://github.com/dustinthomas/Strata.jl/tree/v1.7.0/examples/web/element_viewer)
 supplies the font-atlas codec and system-info overlay. The
-[science examples](https://github.com/dustinthomas/Strata.jl/tree/31da1fa9aaf7c3b2869395fac8ca11629715ff15/examples/web/science)
+[science examples](https://github.com/dustinthomas/Strata.jl/tree/v1.7.0/examples/web/science)
 demonstrate a shared view with a browser-specific entry point. The baked
 atlas replaces runtime FreeType access. Framebuffer copies and Julia path
 allocations still cost memory. The host draws on demand in a worker and
@@ -232,7 +232,7 @@ Broader browser testing and a CPU versus WebGL2 comparison remain open.
 
 ## Original prototype measurements
 
-One Linux cloud run used Julia 1.12.7, Strata 1.3.0 at the pinned revision,
+One Linux cloud run used Julia 1.12.7, Strata 1.3.0 at revision `31da1fa`,
 WasmTarget 0.8.1, OrdinaryDiffEqTsit5 2.1.6, Contour 0.6.3, StaticArrays
 1.9.26 and headless Chromium 156.0.8078.79. The default Juliaup release
 remained 1.13.5. The upstream Flux rebuild took 322 seconds after

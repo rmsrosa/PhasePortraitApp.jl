@@ -89,9 +89,12 @@ end
 mkpath(OUT)
 println("Baking atlas")
 flush(stdout)
-atlas = bake_glass_atlas(joinpath(@__DIR__, "../strata"))
-# Parameter labels can contain Greek letters beyond those in the built-in examples.
-_bake_charset!(atlas, UInt32.(collect("ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩαβγδεζηθικλμνξοπρςστυφχψω")))
+# Bake the UI literals and user-defined Greek parameter names in one pass.
+literals = scan_src_literals(joinpath(@__DIR__, "../strata"))
+append!(literals, UInt32.(collect("ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩαβγδεζηθικλμνξοπρςστυφχψω")))
+charset = String(Char.(charset_v1(literals)))
+atlas = load_atlas(bake_atlas(default_system_font_path(), 40, charset)...)
+check_literal_glyphs!(atlas, literals)
 write(joinpath(OUT, "atlas.bin"), encode_glass_atlas(atlas))
 const E = WasmTarget.Entry
 entries = [E(reserve, (Int32,)), E(start, (Int32,)),
