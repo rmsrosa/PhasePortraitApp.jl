@@ -7,10 +7,10 @@ WasmTarget = "9f3a1415-1112-405b-ae89-c61daf9872bd"
 
 [sources]
 PhasePortraitApp = {path = "../.."}
-Strata = {url = "https://github.com/dustinthomas/Strata.jl.git", rev = "31da1fa9aaf7c3b2869395fac8ca11629715ff15"}
+Strata = {url = "https://github.com/dustinthomas/Strata.jl.git", rev = "d6590663844afc77fef6eb810c3a84c930fef1ff"}
 
 [compat]
 OrdinaryDiffEqTsit5 = "=2.1.6"
-Strata = "=1.3.0"
+Strata = "=1.7.0"
 WasmTarget = "=0.8.1"
 julia = "~1.12"
